@@ -24,12 +24,16 @@ public final class LegScope {
 
     private LegScope() {}
 
-    /** The book that owns a leg; a null book is a pre-restructure weekly leg. */
+    /**
+     * The book that owns a leg; a null book is a pre-restructure weekly leg.
+     */
     public static String bookOf(WeeklyLeg leg) {
         return leg.getBook() != null ? leg.getBook() : SYNTH_WEEKLY;
     }
 
-    /** The given book's legs of this position (whatever subset the caller's session loaded). */
+    /**
+     * The given book's legs of this position (whatever subset the caller's session loaded).
+     */
     public static List<WeeklyLeg> of(Position position, String book) {
         return position.getLegs().stream().filter(l -> book.equals(bookOf(l))).toList();
     }
@@ -99,7 +103,9 @@ public final class LegScope {
                 .allMatch(l -> CLOSED.equals(l.getStatus()) || FAILED.equals(l.getStatus()));
     }
 
-    /** True when the given book has a close order unconfirmed at the broker on this position. */
+    /**
+     * True when the given book has a close order unconfirmed at the broker on this position.
+     */
     public static boolean hasPendingCloseLegs(Position position, String book) {
         return of(position, book).stream().anyMatch(l -> PENDING_CLOSE.equals(l.getStatus()));
     }

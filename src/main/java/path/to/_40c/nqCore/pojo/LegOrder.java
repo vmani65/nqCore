@@ -24,7 +24,9 @@ import path.to._40c.nqCore.entity.Position;
 @ToString(exclude = "orderResponse")
 public class LegOrder {
 
-    /** Execution book that owns this leg (SYNTH_WEEKLY / LONG_MONTHLY) — copied onto the persisted WeeklyLeg. */
+    /**
+     * Execution book that owns this leg (SYNTH_WEEKLY / LONG_MONTHLY) — copied onto the persisted WeeklyLeg.
+     */
     private String book;
     private String exchangeSymbol;
     private String instrument;
@@ -43,7 +45,9 @@ public class LegOrder {
      * (trade-73 class, open side).
      */
     private Boolean openOrderMayBeLive;
-    /** Effective spread paid at entry vs the quote mid (points per unit), copied onto the persisted leg. */
+    /**
+     * Effective spread paid at entry vs the quote mid (points per unit), copied onto the persisted leg.
+     */
     private Double openSpreadPaid;
     private List<BulkOrderResponse> orderResponse;
 

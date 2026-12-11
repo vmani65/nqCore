@@ -172,7 +172,9 @@ public class Position extends BaseEntity {
         return t;
     }
 
-    /** addAll semantics (not replace) — Lombok setter suppressed above so prior CLOSED legs survive across rollover/recenter. */
+    /**
+     * addAll semantics (not replace) — Lombok setter suppressed above so prior CLOSED legs survive across rollover/recenter.
+     */
     public void setLegs(List<WeeklyLeg> legs) {
         this.legs.addAll(legs);
     }

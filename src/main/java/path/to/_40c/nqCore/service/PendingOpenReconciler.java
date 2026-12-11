@@ -48,7 +48,9 @@ import path.to._40c.nqCore.util.PositionUtil.CloseOrderState;
 @Slf4j
 public class PendingOpenReconciler {
 
-    /** Passive ticks tolerated with an UNKNOWN order state before the leg is treated as never opened. */
+    /**
+     * Passive ticks tolerated with an UNKNOWN order state before the leg is treated as never opened.
+     */
     private static final int UNKNOWN_TICKS_BEFORE_FAILED = 10;
 
     private final PositionRepository positionRepository;
@@ -63,7 +65,9 @@ public class PendingOpenReconciler {
         this.postTradeService = postTradeService;
     }
 
-    /** Passive pass: settle pendings whose entry orders have since gone terminal; leave working orders alone. */
+    /**
+     * Passive pass: settle pendings whose entry orders have since gone terminal; leave working orders alone.
+     */
     @Scheduled(fixedDelay = 30_000)
     public void reconcileTick() {
         reconcileAll(false);
@@ -139,7 +143,9 @@ public class PendingOpenReconciler {
         }
     }
 
-    /** Same UNKNOWN-tick budget as the close reconciler: a pending can't sit silently forever. */
+    /**
+     * Same UNKNOWN-tick budget as the close reconciler: a pending can't sit silently forever.
+     */
     private void trackStillWorking(Position p, WeeklyLeg w, CloseOrderState s, int qty) {
         if (!UNKNOWN.equals(s.lastStatus())) {
             unknownTicks.remove(w.getId());

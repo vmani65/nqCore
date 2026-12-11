@@ -41,22 +41,30 @@ public class PositionCloseService {
         this.pendingOpenReconciler = pendingOpenReconciler;
     }
 
-    /** Closes the SYNTH_WEEKLY book's live position. See closeTrade for semantics. */
+    /**
+     * Closes the SYNTH_WEEKLY book's live position. See closeTrade for semantics.
+     */
     public Position closeWeeklyTrade(String signalPrice, Signal signal, boolean updateApiAction) {
         return closeTrade(SYNTH_WEEKLY, signalPrice, signal, updateApiAction);
     }
 
-    /** Closes the LONG_MONTHLY book's live position. See closeTrade for semantics. */
+    /**
+     * Closes the LONG_MONTHLY book's live position. See closeTrade for semantics.
+     */
     public Position closeMonthlyTrade(String signalPrice, Signal signal, boolean updateApiAction) {
         return closeTrade(LONG_MONTHLY, signalPrice, signal, updateApiAction);
     }
 
-    /** Flattens SYNTH_WEEKLY orphan legs, if any. See closeOrphanIfAny for semantics. */
+    /**
+     * Flattens SYNTH_WEEKLY orphan legs, if any. See closeOrphanIfAny for semantics.
+     */
     public Position closeWeeklyOrphanIfAny(String signalPrice, Signal signal) {
         return closeOrphanIfAny(SYNTH_WEEKLY, signalPrice, signal);
     }
 
-    /** Flattens LONG_MONTHLY orphan legs, if any. See closeOrphanIfAny for semantics. */
+    /**
+     * Flattens LONG_MONTHLY orphan legs, if any. See closeOrphanIfAny for semantics.
+     */
     public Position closeMonthlyOrphanIfAny(String signalPrice, Signal signal) {
         return closeOrphanIfAny(LONG_MONTHLY, signalPrice, signal);
     }

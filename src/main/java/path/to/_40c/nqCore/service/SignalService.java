@@ -46,7 +46,9 @@ import path.to._40c.nqCore.util.LegScope;
 @Slf4j
 public class SignalService {
 
-	/** One book's contribution to a signal: the row it closed (if any) and the row it opened onto (if any). */
+	/**
+	 * One book's contribution to a signal: the row it closed (if any) and the row it opened onto (if any).
+	 */
 	private record BookResult(Position closed, Position opened) {
 		private static final BookResult NONE = new BookResult(null, null);
 	}
@@ -62,7 +64,9 @@ public class SignalService {
 
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
-	/** A 9:15 longExit handed to nQTicker's open buffer, awaiting the /api/execute-close callback. */
+	/**
+	 * A 9:15 longExit handed to nQTicker's open buffer, awaiting the /api/execute-close callback.
+	 */
 	private record ArmedBuffer(String openPrice, LocalDate armedOn) {}
 	private final AtomicReference<ArmedBuffer> armedBuffer = new AtomicReference<>();
 
@@ -348,7 +352,9 @@ public class SignalService {
 	   return new BookResult(closedTrade, liveTrade);
 	}
 
-	/** Disabled-book flip semantics: close the book's legs (natural close), never open. */
+	/**
+	 * Disabled-book flip semantics: close the book's legs (natural close), never open.
+	 */
 	private Position closeOnlyForDisabledBook(String book, String signalPrice, Signal signal) {
 	   Position closed = SYNTH_WEEKLY.equals(book)
 	       ? closingService.closeWeeklyTrade(signalPrice, signal, true)

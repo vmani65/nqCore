@@ -67,9 +67,9 @@ class KiteAuthControllerScopeTest {
         when(legTemplateRepository.save(any(LegTemplate.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
-    // ---------------------------------------------------------------
-    // POST /symbol/save — calendar scope routes to the calendar's own service
-    // ---------------------------------------------------------------
+    /**
+     * POST /symbol/save — calendar scope routes to the calendar's own service.
+     */
 
     @Test
     @DisplayName("symbol save rejects an unknown scope with 400 and never reaches either service")
@@ -105,9 +105,9 @@ class KiteAuthControllerScopeTest {
         verify(monthlySymbolService, never()).saveSymbols(anyString(), anyString(), any());
     }
 
-    // ---------------------------------------------------------------
-    // Leg-template CRUD — execution book (SYNTH_WEEKLY | LONG_MONTHLY)
-    // ---------------------------------------------------------------
+    /**
+     * Leg-template CRUD — execution book (SYNTH_WEEKLY | LONG_MONTHLY).
+     */
 
     @Test
     @DisplayName("create persists a LONG_MONTHLY leg, discards any client-sent id, and refreshes the cache")
@@ -213,9 +213,9 @@ class KiteAuthControllerScopeTest {
         verify(legTemplateCache).refreshCache();
     }
 
-    // ---------------------------------------------------------------
-    // Book toggle endpoints
-    // ---------------------------------------------------------------
+    /**
+     * Book toggle endpoints.
+     */
 
     @Test
     @DisplayName("book toggle normalizes the path variable and reports the new state map")

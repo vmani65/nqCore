@@ -379,7 +379,9 @@ class SignalServiceFanOutTest {
         verify(closingService, never()).closeMonthlyTrade(anyString(), any(Signal.class), anyBoolean());
     }
 
-    /** Arms the private one-shot buffer state the way a delegated 9:15 longExit would. */
+    /**
+     * Arms the private one-shot buffer state the way a delegated 9:15 longExit would.
+     */
     private void armBuffer(String price, java.time.LocalDate day) throws Exception {
         Class<?> cls = Class.forName("path.to._40c.nqCore.service.SignalService$ArmedBuffer");
         java.lang.reflect.Constructor<?> ctor = cls.getDeclaredConstructor(String.class, java.time.LocalDate.class);

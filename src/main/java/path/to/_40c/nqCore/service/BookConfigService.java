@@ -44,7 +44,9 @@ public class BookConfigService {
         return book != null && Boolean.TRUE.equals(cache.get(book));
     }
 
-    /** Both books' states in fixed execution order (weekly first) for the UI/API. */
+    /**
+     * Both books' states in fixed execution order (weekly first) for the UI/API.
+     */
     public Map<String, Boolean> all() {
         Map<String, Boolean> out = new LinkedHashMap<>();
         out.put(SYNTH_WEEKLY, isEnabled(SYNTH_WEEKLY));

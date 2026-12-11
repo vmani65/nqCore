@@ -218,7 +218,9 @@ public class SignalController {
         previousByStrategy.put(strategyName, new LastProcessed(action, signalType, time, currentPrice, Instant.now()));
     }
 
-    /** One-per-day summary of filtered duplicate signals at 15:45 IST (after market close). Skips when nothing was filtered. */
+    /**
+     * One-per-day summary of filtered duplicate signals at 15:45 IST (after market close). Skips when nothing was filtered.
+     */
     @Scheduled(cron = "0 45 15 * * *", zone = ZONE_ID)
     public void logDailyDuplicateSummary() {
         int filtered = duplicatesSinceLastLog.getAndSet(0);

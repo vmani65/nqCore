@@ -274,7 +274,9 @@ public class PositionRolloverService {
         postTradeService.afterOpen(liveTrade);
     }
 
-    /** The book's current baseline: the weekly chain for SYNTH_WEEKLY, the monthly chain for LONG_MONTHLY. */
+    /**
+     * The book's current baseline: the weekly chain for SYNTH_WEEKLY, the monthly chain for LONG_MONTHLY.
+     */
     private static double baselineFor(Position trade, String book, double fallback) {
         Double baseline = LONG_MONTHLY.equals(book)
                 ? (trade.getMonthlyBaselineSpot() != null ? trade.getMonthlyBaselineSpot() : trade.getBaselineSpot())

@@ -50,8 +50,15 @@ import path.to._40c.nqCore.util.PositionUtil.ExecResult;
  */
 class PositionUtilOverfillTest {
 
-    private static final String OPEN = "OPEN"; // non-terminal Kite order status
-    private static final int    QTY  = 650;    // intended position (10 lots × 65)
+    /**
+     * Non-terminal Kite order status.
+     */
+    private static final String OPEN = "OPEN";
+
+    /**
+     * Intended position (10 lots × 65).
+     */
+    private static final int QTY = 650;
 
     private KiteGateway gw;
     private KiteOrderStream stream;
@@ -273,7 +280,9 @@ class PositionUtilOverfillTest {
         assertThat(res.fullyFilled()).isTrue();
     }
 
-    // ─── helpers ────────────────────────────────────────────────────────────────────────────
+    /**
+     * Helpers.
+     */
 
     private static Order order(String status, int filled, double avgPrice) {
         Order o = new Order();

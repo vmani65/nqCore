@@ -65,9 +65,13 @@ public class MockKiteOrderStream implements KiteOrderStream {
         return healthy.get();
     }
 
-    // --- Test / mock hooks (called from MockKiteGateway.placeOrder) ---
+    /**
+     * Test / mock hooks (called from MockKiteGateway.placeOrder).
+     */
 
-    /** Schedule a synthetic fill event to fire after syntheticFillDelayMs. */
+    /**
+     * Schedule a synthetic fill event to fire after syntheticFillDelayMs.
+     */
     public void scheduleSyntheticFill(String orderId, String tradingSymbol, String txn, int qty, double avgPrice) {
         if (orderId == null || !healthy.get()) return;
         scheduler.schedule(() -> deliver(orderId, tradingSymbol, txn, qty, avgPrice),

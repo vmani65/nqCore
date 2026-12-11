@@ -69,7 +69,9 @@ public class PendingCloseReconciler {
         this.computeUtil = computeUtil;
     }
 
-    /** Passive pass: finalize pendings whose orders have since settled; leave working orders alone. */
+    /**
+     * Passive pass: finalize pendings whose orders have since settled; leave working orders alone.
+     */
     @Scheduled(fixedDelay = 30_000)
     public void reconcileTick() {
         reconcileAll(false);
@@ -110,7 +112,9 @@ public class PendingCloseReconciler {
         finalizePosition(p, revivedAny);
     }
 
-    /** Resolves one pending leg; returns true when the leg was revived to LIVE as an orphan. */
+    /**
+     * Resolves one pending leg; returns true when the leg was revived to LIVE as an orphan.
+     */
     private boolean resolveLeg(Position p, WeeklyLeg w, boolean flatten) {
         String orderIds = w.getCloseOrderId();
         int qty = w.getQuantity() != null ? w.getQuantity() : 0;

@@ -91,7 +91,9 @@ public abstract class BaseLegEntity extends BaseEntity {
     @Column(name = "OPEN_SPREAD_PAID")
     protected Double openSpreadPaid;
 
-    /** Effective spread paid at EXIT vs the quote midpoint, points per unit (positive = paid up). */
+    /**
+     * Effective spread paid at EXIT vs the quote midpoint, points per unit (positive = paid up).
+     */
     @Column(name = "CLOSE_SPREAD_PAID")
     protected Double closeSpreadPaid;
 }

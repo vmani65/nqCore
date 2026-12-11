@@ -53,7 +53,9 @@ import path.to._40c.nqCore.repo.PositionRepository;
 @Slf4j
 public class BrokerPositionReconciler {
 
-    /** Consecutive checks a mismatch must survive before it escalates from WARN to ERROR. */
+    /**
+     * Consecutive checks a mismatch must survive before it escalates from WARN to ERROR.
+     */
     static final int CONFIRMED_AFTER_CHECKS = 2;
 
     private final KiteGateway kiteGateway;
@@ -80,19 +82,25 @@ public class BrokerPositionReconciler {
         }
     }
 
-    /** Session cadence: every 5 minutes 09:00–15:55 IST on weekdays (a holiday is a harmless no-op). */
+    /**
+     * Session cadence: every 5 minutes 09:00–15:55 IST on weekdays (a holiday is a harmless no-op).
+     */
     @Scheduled(cron = "${broker.reconcile.cron:0 */5 9-15 * * MON-FRI}", zone = ZONE_ID)
     public void reconcileTick() {
         if (enabled) reconcile();
     }
 
-    /** A fresh token is the first moment of the day the broker book is readable — check it before any signal can trade. */
+    /**
+     * A fresh token is the first moment of the day the broker book is readable — check it before any signal can trade.
+     */
     @EventListener(KiteAuthChangedEvent.class)
     public void onAuthChanged(KiteAuthChangedEvent event) {
         if (enabled) reconcile();
     }
 
-    /** The mismatches found by the most recent check (empty when in sync or never run). */
+    /**
+     * The mismatches found by the most recent check (empty when in sync or never run).
+     */
     public List<Mismatch> lastMismatches() {
         return lastMismatches;
     }
@@ -168,7 +176,9 @@ public class BrokerPositionReconciler {
         return lastMismatches;
     }
 
-    /** NIFTY index instruments only — the app's entire universe; NIFTYNXT is a different index. */
+    /**
+     * NIFTY index instruments only — the app's entire universe; NIFTYNXT is a different index.
+     */
     static boolean isNiftyInstrument(String symbol) {
         return symbol.startsWith("NIFTY") && !symbol.startsWith("NIFTYNXT");
     }

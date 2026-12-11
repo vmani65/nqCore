@@ -172,10 +172,10 @@ public class KiteAuthController {
         return "signalHome";
     }
 
-    // ---------------------------------------------------------------
-    // Book enable/disable toggles — a disabled book opens no NEW
-    // positions; an open position is still managed to natural close.
-    // ---------------------------------------------------------------
+    /**
+     * Book enable/disable toggles — a disabled book opens no NEW
+     * positions; an open position is still managed to natural close.
+     */
 
     @GetMapping("/api/books")
     @ResponseBody
@@ -195,11 +195,11 @@ public class KiteAuthController {
         return ResponseEntity.ok(Map.of("success", true, "books", bookConfigService.all()));
     }
 
-    // ---------------------------------------------------------------
-    // Leg-template CRUD — backs the "manifestation" UI for editing the
-    // legs that fire on each LONG / SHORT signal. Cache refreshed after
-    // every mutation so the next signal sees the new template.
-    // ---------------------------------------------------------------
+    /**
+     * Leg-template CRUD — backs the "manifestation" UI for editing the
+     * legs that fire on each LONG / SHORT signal. Cache refreshed after
+     * every mutation so the next signal sees the new template.
+     */
 
     @GetMapping("/api/leg-templates")
     @ResponseBody
