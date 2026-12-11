@@ -1,6 +1,6 @@
 # nqCore — Automated Options Execution Engine
 
-[![Build](https://github.com/vmani65/nqCore/actions/workflows/build.yml/badge.svg)](https://github.com/vmani65/nqCore/actions/workflows/build.yml)
+[![Build](https://github.com/vmani65/nqCore/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/vmani65/nqCore/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-25%20LTS-blue)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-green)
 
