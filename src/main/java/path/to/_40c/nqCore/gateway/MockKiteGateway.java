@@ -1,7 +1,6 @@
 package path.to._40c.nqCore.gateway;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +34,7 @@ import com.zerodhatech.models.OrderResponse;
 import com.zerodhatech.models.Quote;
 import com.zerodhatech.models.User;
 
+import static com.zerodhatech.kiteconnect.utils.Constants.ORDER_CANCELLED;
 import static com.zerodhatech.kiteconnect.utils.Constants.ORDER_COMPLETE;
 
 /**
@@ -54,6 +54,71 @@ public class MockKiteGateway implements KiteGateway {
 
     /** Execution price recorded per mock order ID; replayed by getOrderTrades for consistency. */
     private final ConcurrentHashMap<String, Double> executionPrices = new ConcurrentHashMap<>();
+
+    /**
+     * Full per-order state (qty, side, price, lifecycle) so getOrderHistory / getOrderTrades echo
+     * the REAL requested quantity instead of the historical hardcoded 65 — multi-lot and sliced
+     * flows (PATIENT_EXECUTION_PLAN.md §7.1) are untestable without it. Unknown ids keep the
+     * legacy 65-qty fallback so nothing placed outside placeOrder changes behavior.
+     */
+    private final ConcurrentHashMap<String, MockOrderState> orders = new ConcurrentHashMap<>();
+
+    /**
+     * Fill behavior for newly placed orders (mock.fill-mode): INSTANT (default, legacy behavior),
+     * NEVER (orders rest OPEN until cancelled — drives the patient REST → PENDING_CLOSE
+     * click-through), or AFTER_MODIFIES:n (fills once modifyOrder has been called n times —
+     * walks the patient concession schedule visibly before filling).
+     */
+    @org.springframework.beans.factory.annotation.Value("${mock.fill-mode:INSTANT}")
+    private String fillModeRaw;
+    private volatile FillMode fillMode = FillMode.INSTANT;
+    private volatile int fillAfterModifies = 0;
+
+    private enum FillMode { INSTANT, NEVER, AFTER_MODIFIES }
+
+    /** Lifecycle of one mock order: OPEN → COMPLETE (fill) or CANCELLED. */
+    private static final class MockOrderState {
+        final String symbol;
+        final String txn;
+        final int qty;
+        final String tag;
+        volatile double execPrice;
+        volatile String status;
+        volatile int modifies;
+
+        MockOrderState(String symbol, String txn, int qty, String tag, double execPrice, String status) {
+            this.symbol = symbol;
+            this.txn = txn;
+            this.qty = qty;
+            this.tag = tag;
+            this.execPrice = execPrice;
+            this.status = status;
+        }
+    }
+
+    /** Parses mock.fill-mode at startup; invalid values degrade to INSTANT. */
+    @jakarta.annotation.PostConstruct
+    void initFillMode() {
+        setFillMode(fillModeRaw);
+    }
+
+    /** Runtime hook for E2E scripting: "INSTANT", "NEVER", or "AFTER_MODIFIES:2". */
+    public void setFillMode(String raw) {
+        try {
+            String s = raw == null ? "INSTANT" : raw.trim().toUpperCase();
+            if (s.startsWith("AFTER_MODIFIES")) {
+                fillAfterModifies = Integer.parseInt(s.substring(s.indexOf(':') + 1).trim());
+                fillMode = FillMode.AFTER_MODIFIES;
+            } else {
+                fillMode = FillMode.valueOf(s);
+            }
+            log.info("[MOCK] fill-mode = {}{}", fillMode,
+                    fillMode == FillMode.AFTER_MODIFIES ? ":" + fillAfterModifies : "");
+        } catch (Exception e) {
+            fillMode = FillMode.INSTANT;
+            log.error("[MOCK] invalid mock.fill-mode '{}' — using INSTANT", raw);
+        }
+    }
 
     /** Mock WS counterpart — used by placeOrder to inject synthetic fill events that
      *  drive PositionUtil.placeGraduatedLimit's D₂ WS-await path. */
@@ -107,31 +172,51 @@ public class MockKiteGateway implements KiteGateway {
     public List<Order> getOrderHistory(String orderId) {
         Order o = new Order();
         o.orderId = orderId;
-        o.status = ORDER_COMPLETE;
-        Double execPrice = executionPrices.get(orderId);
-        o.averagePrice = execPrice != null ? String.valueOf(execPrice) : "0";
-        o.filledQuantity = "65";
-        o.quantity = "65";
-        o.pendingQuantity = "0";
+        MockOrderState st = orders.get(orderId);
+        if (st != null) {
+            boolean complete = ORDER_COMPLETE.equals(st.status);
+            o.status = st.status;
+            o.averagePrice = complete ? String.valueOf(st.execPrice) : "0";
+            o.filledQuantity = complete ? String.valueOf(st.qty) : "0";
+            o.quantity = String.valueOf(st.qty);
+            o.pendingQuantity = complete ? "0" : String.valueOf(st.qty);
+        } else {
+            o.status = ORDER_COMPLETE;
+            Double execPrice = executionPrices.get(orderId);
+            o.averagePrice = execPrice != null ? String.valueOf(execPrice) : "0";
+            o.filledQuantity = "65";
+            o.quantity = "65";
+            o.pendingQuantity = "0";
+        }
         log.info("[MOCK] getOrderHistory: orderId={} → status={} filled={}/{}",
                 orderId, o.status, o.filledQuantity, o.quantity);
         return List.of(o);
     }
 
+    /**
+     * Places a mock order and records it in the ledger. In INSTANT fill mode the order completes
+     * at once and a synthetic terminal-fill event is injected (D₂) so the WS-await path completes
+     * within ~50ms, mirroring real Kite WS behavior; the other fill modes leave it OPEN.
+     */
     @Override
     public OrderResponse placeOrder(OrderParams params, String variety) {
         String orderId = "MOCK-" + orderCounter.getAndIncrement();
-        double execPrice = applySlippage(params.price, params.transactionType);
+        double base = params.price != null && params.price > 0 ? params.price
+                : calcOptionLTP(params.tradingsymbol, niftySpot);
+        double execPrice = applySlippage(base, params.transactionType);
         executionPrices.put(orderId, execPrice);
-        log.info("[MOCK] placeOrder: symbol={} type={} qty={} price={} execPrice={} → orderId={}",
+        boolean instant = fillMode == FillMode.INSTANT;
+        orders.put(orderId, new MockOrderState(params.tradingsymbol, params.transactionType,
+                params.quantity, params.tag, execPrice, instant ? ORDER_COMPLETE : "OPEN"));
+        log.info("[MOCK] placeOrder: symbol={} type={} qty={} price={} execPrice={} mode={} → orderId={}",
                 params.tradingsymbol, params.transactionType, params.quantity,
-                params.price, execPrice, orderId);
+                params.price, execPrice, fillMode, orderId);
         OrderResponse response = new OrderResponse();
         response.orderId = orderId;
-        // D₂: inject a synthetic terminal-fill event so the WS-await path completes
-        // within ~50ms, mirroring real Kite WS behavior.
-        orderStream.scheduleSyntheticFill(orderId, params.tradingsymbol,
-                params.transactionType, params.quantity, execPrice);
+        if (instant) {
+            orderStream.scheduleSyntheticFill(orderId, params.tradingsymbol,
+                    params.transactionType, params.quantity, execPrice);
+        }
         return response;
     }
 
@@ -165,21 +250,87 @@ public class MockKiteGateway implements KiteGateway {
     @Override
     public boolean modifyOrder(String orderId, double newPrice, int newQty, String variety) {
         executionPrices.put(orderId, newPrice);
+        MockOrderState st = orders.get(orderId);
+        if (st != null) {
+            st.execPrice = newPrice;
+            st.modifies++;
+            if (fillMode == FillMode.AFTER_MODIFIES && "OPEN".equals(st.status)
+                    && st.modifies >= fillAfterModifies) {
+                st.status = ORDER_COMPLETE;
+                orderStream.scheduleSyntheticFill(orderId, st.symbol, st.txn, st.qty, st.execPrice);
+                log.info("[MOCK] modifyOrder: orderId={} FILLED after {} modifies @ {}", orderId, st.modifies, newPrice);
+            }
+        }
         log.info("[MOCK] modifyOrder: orderId={} newPrice={} newQty={}", orderId, newPrice, newQty);
         return true;
     }
 
     @Override
     public boolean cancelOrder(String orderId, String variety) {
-        log.info("[MOCK] cancelOrder: orderId={}", orderId);
+        MockOrderState st = orders.get(orderId);
+        if (st != null && "OPEN".equals(st.status)) {
+            st.status = ORDER_CANCELLED;
+            log.info("[MOCK] cancelOrder: orderId={} → CANCELLED (was OPEN, nothing filled)", orderId);
+        } else {
+            log.info("[MOCK] cancelOrder: orderId={} (no-op, status={})", orderId, st != null ? st.status : "unknown");
+        }
         return true;
+    }
+
+    @Override
+    public List<Order> getOrders() {
+        List<Order> book = new ArrayList<>();
+        orders.forEach((id, st) -> {
+            Order o = new Order();
+            o.orderId = id;
+            o.tradingSymbol = st.symbol;
+            o.transactionType = st.txn;
+            o.status = st.status;
+            o.quantity = String.valueOf(st.qty);
+            o.tag = st.tag;
+            book.add(o);
+        });
+        log.info("[MOCK] getOrders: {} orders in book", book.size());
+        return book;
+    }
+
+    /**
+     * Net positions derived from the mock order ledger: every COMPLETE order contributes its
+     * signed quantity (BUY +, SELL −) to its symbol, so the broker-position check sees exactly
+     * the book the mock "broker" holds.
+     */
+    @Override
+    public List<com.zerodhatech.models.Position> getNetPositions() {
+        Map<String, Integer> net = new java.util.TreeMap<>();
+        orders.forEach((id, st) -> {
+            if (!ORDER_COMPLETE.equals(st.status)) return;
+            int signed = path.to._40c.nqCore.util.Constants.BUY.equals(st.txn) ? st.qty : -st.qty;
+            net.merge(st.symbol, signed, Integer::sum);
+        });
+        List<com.zerodhatech.models.Position> out = new ArrayList<>();
+        net.forEach((symbol, qty) -> {
+            com.zerodhatech.models.Position p = new com.zerodhatech.models.Position();
+            p.tradingSymbol = symbol;
+            p.exchange = path.to._40c.nqCore.util.Constants.NFO;
+            p.product = com.zerodhatech.kiteconnect.utils.Constants.PRODUCT_NRML;
+            p.netQuantity = qty;
+            p.buyQuantity = Math.max(qty, 0);
+            p.sellQuantity = Math.max(-qty, 0);
+            out.add(p);
+        });
+        log.info("[MOCK] getNetPositions: {} symbol(s) with a net position", out.size());
+        return out;
     }
 
     @Override
     public List<BulkOrderResponse> placeAutoSliceOrder(OrderParams params, String variety) {
         String orderId = "MOCK-" + orderCounter.getAndIncrement();
-        double execPrice = applySlippage(params.price, params.transactionType);
+        double base = params.price != null && params.price > 0 ? params.price
+                : calcOptionLTP(params.tradingsymbol, niftySpot);
+        double execPrice = applySlippage(base, params.transactionType);
         executionPrices.put(orderId, execPrice);
+        orders.put(orderId, new MockOrderState(params.tradingsymbol, params.transactionType,
+                params.quantity, params.tag, execPrice, ORDER_COMPLETE));
         log.info("[MOCK] placeAutoSliceOrder: symbol={} type={} qty={} price={} execPrice={} → orderId={}",
                 params.tradingsymbol, params.transactionType, params.quantity,
                 params.price, execPrice, orderId);
@@ -293,19 +444,80 @@ public class MockKiteGateway implements KiteGateway {
 
     @Override
     public List<com.zerodhatech.models.Trade> getOrderTrades(String singleOrderId) {
-        double execPrice = executionPrices.getOrDefault(singleOrderId, 120.50);
+        MockOrderState st = orders.get(singleOrderId);
+        if (st != null && !ORDER_COMPLETE.equals(st.status)) {
+            log.info("[MOCK] getOrderTrades: orderId={} status={} → no trades", singleOrderId, st.status);
+            return List.of();
+        }
         com.zerodhatech.models.Trade trade = new com.zerodhatech.models.Trade();
         trade.orderId = singleOrderId;
-        trade.averagePrice = String.valueOf(execPrice);
-        trade.quantity = "65";
-        log.info("[MOCK] getOrderTrades: orderId={} → averagePrice={}", singleOrderId, execPrice);
+        if (st != null) {
+            trade.averagePrice = String.valueOf(st.execPrice);
+            trade.quantity = String.valueOf(st.qty);
+            trade.tradingSymbol = st.symbol;
+            trade.transactionType = st.txn;
+        } else {
+            trade.averagePrice = String.valueOf(executionPrices.getOrDefault(singleOrderId, 120.50));
+            trade.quantity = "65";
+        }
+        log.info("[MOCK] getOrderTrades: orderId={} → qty={} averagePrice={}",
+                singleOrderId, trade.quantity, trade.averagePrice);
         return List.of(trade);
     }
 
+    /**
+     * Fabricates a realistic NIFTY option chain so the monthly DTE-roll automation and
+     * the symbol autocomplete work under the mock profile: weekly expiries every Tuesday
+     * for the next 10 weeks, with the last expiry of each calendar month carrying the
+     * monthly naming (NIFTY26AUG...) exactly as NSE does; strikes 23500-25500 step 100.
+     */
     @Override
     public List<Instrument> getInstruments(String exchange) {
-        log.info("[MOCK] getInstruments: exchange={} → returning empty list", exchange);
-        return Collections.emptyList();
+        java.time.ZoneId ist = java.time.ZoneId.of(path.to._40c.nqCore.util.Constants.ZONE_ID);
+        java.time.LocalDate firstExpiry = java.time.LocalDate.now(ist)
+                .with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.TUESDAY));
+        List<Instrument> out = new ArrayList<>();
+        for (int week = 0; week < 10; week++) {
+            java.time.LocalDate expiry = firstExpiry.plusWeeks(week);
+            boolean lastOfMonth = expiry.plusWeeks(1).getMonth() != expiry.getMonth();
+            String prefix = lastOfMonth ? monthlyPrefix(expiry) : weeklyPrefix(expiry);
+            for (int strike = 23500; strike <= 25500; strike += 100) {
+                for (String type : List.of("CE", "PE")) {
+                    Instrument i = new Instrument();
+                    i.tradingsymbol = "NIFTY" + prefix + strike + type;
+                    i.name = "NIFTY";
+                    i.instrument_type = type;
+                    i.strike = strike + ".0";
+                    i.lot_size = 65;
+                    i.segment = "NFO-OPT";
+                    i.exchange = exchange;
+                    i.expiry = java.util.Date.from(expiry.atStartOfDay(ist).toInstant());
+                    out.add(i);
+                }
+            }
+        }
+        log.info("[MOCK] getInstruments: exchange={} → fabricated {} NIFTY option rows across 10 expiries", exchange, out.size());
+        return out;
+    }
+
+    /** NSE monthly naming: NIFTY{yy}{MMM}, e.g. 26AUG. */
+    private static String monthlyPrefix(java.time.LocalDate expiry) {
+        String yy = String.format("%02d", expiry.getYear() % 100);
+        String mon = expiry.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).toUpperCase();
+        return yy + mon;
+    }
+
+    /** NSE weekly naming: NIFTY{yy}{m}{dd} with m = 1-9 / O / N / D, e.g. 26812 for 2026-08-12. */
+    private static String weeklyPrefix(java.time.LocalDate expiry) {
+        String yy = String.format("%02d", expiry.getYear() % 100);
+        int m = expiry.getMonthValue();
+        String monthToken = switch (m) {
+            case 10 -> "O";
+            case 11 -> "N";
+            case 12 -> "D";
+            default -> String.valueOf(m);
+        };
+        return yy + monthToken + String.format("%02d", expiry.getDayOfMonth());
     }
 
     @Override

@@ -24,6 +24,8 @@ import path.to._40c.nqCore.entity.Position;
 @ToString(exclude = "orderResponse")
 public class LegOrder {
 
+    /** Execution book that owns this leg (SYNTH_WEEKLY / LONG_MONTHLY) — copied onto the persisted WeeklyLeg. */
+    private String book;
     private String exchangeSymbol;
     private String instrument;
     private String side;
@@ -34,6 +36,15 @@ public class LegOrder {
     private String openOrderId;
     private Boolean openFullyFilled;
     private int openFilledQty;
+    /**
+     * True when the entry order finished the confirm budget in a NON-terminal broker state
+     * (OPEN/UNKNOWN) — the order may still fill at the broker. Drives the PENDING_OPEN leg
+     * status so a late fill becomes a tracked position instead of a phantom FAILED
+     * (trade-73 class, open side).
+     */
+    private Boolean openOrderMayBeLive;
+    /** Effective spread paid at entry vs the quote mid (points per unit), copied onto the persisted leg. */
+    private Double openSpreadPaid;
     private List<BulkOrderResponse> orderResponse;
 
     public LegOrder() {}

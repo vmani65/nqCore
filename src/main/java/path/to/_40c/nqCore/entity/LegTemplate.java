@@ -46,6 +46,15 @@ public class LegTemplate {
     @Column(name = "LOTS", nullable = false)
     private Integer lots;
 
+    /**
+     * Execution book this leg belongs to: SYNTH_WEEKLY (2-leg weekly synthetic) or
+     * LONG_MONTHLY (1-leg monthly option buying). Nullable because rows predating the
+     * column read null after the DDL update; LegTemplateCache backfills null to
+     * SYNTH_WEEKLY at startup (every pre-column row is a weekly synthetic leg).
+     */
+    @Column(name = "BOOK", length = 15)
+    private String book;
+
     public LegTemplate() {}
 
     public LegTemplate(String direction, String optionType, String side, Integer offsetPts, Integer lots) {

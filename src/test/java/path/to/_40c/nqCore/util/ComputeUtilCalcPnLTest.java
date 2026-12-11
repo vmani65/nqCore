@@ -28,7 +28,7 @@ class ComputeUtilCalcPnLTest {
 
     @BeforeEach
     void setUp() {
-        computeUtil = new ComputeUtil(null, null, null);
+        computeUtil = new ComputeUtil(null, null, null, null);
     }
 
     /**
@@ -157,6 +157,33 @@ class ComputeUtilCalcPnLTest {
         assertThat(trade.getPnlCapturePct()).isEqualTo(NA);
         assertThat(trade.getLots()).isEqualTo(10);
         assertThat(trade.getResult()).isEqualTo(Constants.LOSS);
+    }
+
+    @Test
+    @DisplayName("orphan-origin classification survives a recorded orderId on the never-filled leg")
+    void failedLegWithOrderIdButNoFillsStillClassifiesNeverTraded() {
+        WeeklyLeg pe = leg("ATM", "BUY", 199.445, 149.175);
+        pe.setQuantity(650);
+        pe.setLots(10);
+        WeeklyLeg ce = new WeeklyLeg();
+        ce.setMoneyness("ATM");
+        ce.setSide("SELL");
+        ce.setStatus(Constants.FAILED);
+        ce.setOpenOrderId("REJECTED-BUT-RECORDED-1");
+        Position trade = new Position();
+        trade.setDirection(Constants.SHORT);
+        trade.setExitSpot(24218.0);
+        trade.setBaselineSpot(24149.0);
+        trade.setLegs(List.of(pe, ce));
+
+        computeUtil.calcTradeOutcome(trade);
+        computeUtil.calcPnL(trade);
+
+        assertThat(trade.getPointsPnl()).isNull();
+        assertThat(pe.getActualPnl()).isEqualTo(-32675.5);
+        assertThat(trade.getActualPnl()).isEqualTo(-32675.5 - 100.0);
+        assertThat(trade.getResult()).isEqualTo(Constants.LOSS);
+        assertThat(ce.getActualPnl()).isNull();
     }
 
     @Test

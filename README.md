@@ -7,11 +7,11 @@ Automated options trading service for NIFTY weekly synthetic positions. The deci
 | Layer | Technology |
 |---|---|
 | Runtime | Java 25 (Eclipse Temurin 25 LTS, G1GC) + virtual threads |
-| Framework | Spring Boot 4.0.6 (JAR packaging, embedded Tomcat 11) |
-| Persistence | SQLite via Hibernate ORM 7.2 (community dialect) |
+| Framework | Spring Boot 4.2.0 (JAR packaging, embedded Tomcat 11) |
+| Persistence | SQLite via Hibernate ORM 7.4 (community dialect) |
 | UI | Thymeleaf (`signalHome.html` + `tradeLog.html`) |
-| Broker API | Kite Connect 4.0.0 (via `KiteGateway` interface — mockable) |
-| Build | Maven 3.9 (shade plugin produces a single fat jar) |
+| Broker API | Kite Connect 4.0.1 (via `KiteGateway` interface — mockable) |
+| Build | Maven 3.9 (spring-boot-maven-plugin repackages a single fat jar) |
 
 ## The bigger picture — nqCore is one of three cooperating apps
 
@@ -58,11 +58,11 @@ Automated options trading service for NIFTY weekly synthetic positions. The deci
 ```bash
 # Local (mock + test DB — no broker calls, no production data)
 mvn clean package
-java -jar target/nqCore-2026.05.jar --spring.profiles.active=mock,test
+java -jar target/nqCore-2026.06.jar --spring.profiles.active=mock,test
 
 # Production (real Kite, real DB)
 mvn clean package -Pproduction
-java -jar target/nqCore-2026.05.jar  # defaults to 'live' profile per spring.profiles.default
+java -jar target/nqCore-2026.06.jar  # defaults to 'live' profile per spring.profiles.default
 ```
 
 Open [http://localhost:8080/signalHome](http://localhost:8080/signalHome). On startup, JDK 25 logs Tomcat's request handlers as `tomcat-handler-N` (virtual threads) instead of `http-nio-N` (platform threads).
@@ -199,7 +199,7 @@ The integration suite lives in `../nqTicker/test_runner.py` (intentionally cross
 ```bash
 # 1. Start a mock instance on a non-prod port
 mvn -DskipTests clean package
-java -jar target/nqCore-2026.05.jar --spring.profiles.active=mock,test --server.port=8090 > logs/mock.log 2>&1 &
+java -jar target/nqCore-2026.06.jar --spring.profiles.active=mock,test --server.port=8090 > logs/mock.log 2>&1 &
 
 # 2. Seed test DB (lots=1) + clear caches
 python -c "
@@ -305,9 +305,9 @@ mvn -DskipTests -Pproduction clean package
 # 2. Stop, backup, swap, restart
 PID=$(netstat -ano | grep "0.0.0.0:8080.*LISTENING" | awk '{print $5}' | head -1)
 powershell -Command "Stop-Process -Id $PID -Force"
-cp C:/novaquant/nqCore/nqCore-2026.05.jar C:/novaquant/nqCore/nqCore-2026.05.jar.prev
-cp target/nqCore-2026.05.jar C:/novaquant/nqCore/nqCore-2026.05.jar
-cd C:/novaquant/nqCore && java -jar nqCore-2026.05.jar > stdout.log 2> stderr.log &
+cp C:/novaquant/nqCore/nqCore-2026.06.jar C:/novaquant/nqCore/nqCore-2026.06.jar.prev
+cp target/nqCore-2026.06.jar C:/novaquant/nqCore/nqCore-2026.06.jar
+cd C:/novaquant/nqCore && java -jar nqCore-2026.06.jar > stdout.log 2> stderr.log &
 
 # 3. Verify
 until curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/trades | grep -q '200'; do sleep 2; done

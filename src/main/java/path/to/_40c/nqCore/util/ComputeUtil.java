@@ -7,18 +7,21 @@ import path.to._40c.nqCore.entity.LegTemplate;
 import path.to._40c.nqCore.entity.Position;
 import path.to._40c.nqCore.entity.TradeCapital;
 import path.to._40c.nqCore.entity.WeeklyLeg;
+import path.to._40c.nqCore.entity.SymbolConfig;
 import path.to._40c.nqCore.pojo.LegOrder;
 import path.to._40c.nqCore.repo.TradeCapitalRepository;
 import path.to._40c.nqCore.service.LegTemplateCache;
+import path.to._40c.nqCore.service.MonthlySymbolCache;
 import path.to._40c.nqCore.service.WeeklySymbolCache;
 
 import static path.to._40c.nqCore.util.Constants.DATE_FORMAT;
-import static path.to._40c.nqCore.util.Constants.FAILED;
 import static path.to._40c.nqCore.util.Constants.LONG;
+import static path.to._40c.nqCore.util.Constants.LONG_MONTHLY;
 import static path.to._40c.nqCore.util.Constants.LOSS;
 import static path.to._40c.nqCore.util.Constants.NFO_COLON;
 import static path.to._40c.nqCore.util.Constants.NIFTY;
 import static path.to._40c.nqCore.util.Constants.SHORT;
+import static path.to._40c.nqCore.util.Constants.SYNTH_WEEKLY;
 import static path.to._40c.nqCore.util.Constants.WIN;
 import static path.to._40c.nqCore.util.Constants.ZONE_ID;
 import static path.to._40c.nqCore.util.Constants.INPUT_FORMATS;
@@ -37,29 +40,88 @@ import java.util.stream.Collectors;
 @Service
 @Slf4j
 public class ComputeUtil {
-    private final WeeklySymbolCache symbolCache;
+    private final WeeklySymbolCache weeklySymbolCache;
+    private final MonthlySymbolCache monthlySymbolCache;
     private final LegTemplateCache templateCache;
     private final TradeCapitalRepository tradeCapital;
 
-    public ComputeUtil(WeeklySymbolCache symbolCache, LegTemplateCache templateCache,
-            TradeCapitalRepository tradeCapital) {
-        this.symbolCache = symbolCache;
+    public ComputeUtil(WeeklySymbolCache weeklySymbolCache, MonthlySymbolCache monthlySymbolCache,
+            LegTemplateCache templateCache, TradeCapitalRepository tradeCapital) {
+        this.weeklySymbolCache = weeklySymbolCache;
+        this.monthlySymbolCache = monthlySymbolCache;
         this.templateCache = templateCache;
         this.tradeCapital = tradeCapital;
     }
 
-	public List<LegOrder> buildInstrument(String signalPrice, Position trade, boolean rollOver) {
-        log.info("Starting to build instrument: signalPrice={}, tradeId={}, signalType={}, rollOver={}",
-                 signalPrice, trade != null ? trade.getId() : null, trade != null ? trade.getDirection() : null, rollOver);
+	/**
+	 * SYNTH_WEEKLY build: weekly leg templates + the weekly symbol slot's current
+	 * contract (advanced on rollover day by WeeklySymbolService.syncTradedContract;
+	 * callers that roll sync first, so the current slot IS the target — same rule as
+	 * the monthly build). Throws when the weekly book is unconfigured so the fan-out's
+	 * per-book error isolation fails ONLY this book, loudly, instead of trading a
+	 * wrong instrument.
+	 */
+	public List<LegOrder> buildWeeklyInstrument(String signalPrice, Position trade) {
+        log.info("Starting to build weekly instrument: signalPrice={}, tradeId={}, signalType={}",
+                 signalPrice, trade != null ? trade.getId() : null, trade != null ? trade.getDirection() : null);
         boolean isLong = LONG.equals(trade.getDirection());
         int atm = roundNFToNearestATM(signalPrice);
         List<LegTemplate> templates = isLong ? templateCache.getLongLegs() : templateCache.getShortLegs();
-        String symbolPrefix = rollOver ? symbolCache.get().getRolloverSymbol() : symbolCache.get().getThisWeekSymbol();
+        if (templates.isEmpty())
+            throw new IllegalStateException("SYNTH_WEEKLY has no " + (isLong ? LONG : SHORT)
+                    + " leg templates configured — add weekly legs in the manifestation UI");
+        SymbolConfig weeklyCfg = weeklySymbolCache.get();
+        if (weeklyCfg == null)
+            throw new IllegalStateException("SYNTH_WEEKLY has no weekly symbol configured — save weekly symbols first");
+        String symbolPrefix = weeklyCfg.getThisWeekSymbol();
         List<LegOrder> orders = templates.stream()
-                .map(tpl -> buildLegOrder(tpl, atm, symbolPrefix, trade))
+                .map(tpl -> buildLegOrder(tpl, atm, symbolPrefix, trade, SYNTH_WEEKLY))
                 .collect(Collectors.toList());
-        log.info("Built leg orders: size={}, rollOver={}, details={}", orders.size(), rollOver, orders);
+        log.info("Built weekly leg orders: size={}, details={}", orders.size(), orders);
         return orders;
+    }
+
+	/**
+	 * LONG_MONTHLY build: monthly leg templates + the monthly symbol slot's current
+	 * contract (kept DTE-correct by MonthlySymbolService). No rollover-prefix variant —
+	 * the monthly roll syncs the contract first, so the current slot IS the target.
+	 * Throws when the monthly book is unconfigured so the fan-out's per-book error
+	 * isolation fails ONLY this book, loudly, instead of trading a wrong instrument.
+	 */
+	public List<LegOrder> buildMonthlyInstrument(String signalPrice, Position trade) {
+        log.info("Starting to build monthly instrument: signalPrice={}, tradeId={}, signalType={}",
+                 signalPrice, trade != null ? trade.getId() : null, trade != null ? trade.getDirection() : null);
+        boolean isLong = LONG.equals(trade.getDirection());
+        int atm = roundNFToNearestATM(signalPrice);
+        List<LegTemplate> templates = isLong ? templateCache.getMonthlyLongLegs() : templateCache.getMonthlyShortLegs();
+        if (templates.isEmpty())
+            throw new IllegalStateException("LONG_MONTHLY has no " + (isLong ? LONG : SHORT)
+                    + " leg templates configured — add monthly legs in the manifestation UI");
+        SymbolConfig monthlyCfg = monthlySymbolCache.get();
+        if (monthlyCfg == null)
+            throw new IllegalStateException("LONG_MONTHLY has no monthly symbol configured — save monthly symbols first");
+        String symbolPrefix = monthlyCfg.getThisWeekSymbol();
+        List<LegOrder> orders = templates.stream()
+                .map(tpl -> buildLegOrder(tpl, atm, symbolPrefix, trade, LONG_MONTHLY))
+                .collect(Collectors.toList());
+        log.info("Built monthly leg orders: size={}, details={}", orders.size(), orders);
+        return orders;
+    }
+
+	/**
+	 * Contract prefix (e.g. NIFTY26812) the next weekly build will trade, or null when
+	 * the weekly book is unconfigured. The rollover no-churn guard compares held legs
+	 * against this: legs already on this contract mean there is nothing to roll.
+	 */
+	public String weeklyContractPrefix() {
+        SymbolConfig cfg = weeklySymbolCache.get();
+        return cfg == null || cfg.getThisWeekSymbol() == null ? null : NIFTY + cfg.getThisWeekSymbol();
+    }
+
+	/** Monthly counterpart of weeklyContractPrefix (e.g. NIFTY26AUG), null when unconfigured. */
+	public String monthlyContractPrefix() {
+        SymbolConfig cfg = monthlySymbolCache.get();
+        return cfg == null || cfg.getThisWeekSymbol() == null ? null : NIFTY + cfg.getThisWeekSymbol();
     }
 
     public int roundNFToNearestATM(String price) {
@@ -69,10 +131,11 @@ public class ComputeUtil {
         return strikePrice;
     }
 
-    private LegOrder buildLegOrder(LegTemplate tpl, int atm, String symbolPrefix, Position position) {
+    private LegOrder buildLegOrder(LegTemplate tpl, int atm, String symbolPrefix, Position position, String book) {
         LegOrder w = new LegOrder();
         String optionSuffix = tpl.getOptionType();
         int strike = atm + tpl.getOffsetPts();
+        w.setBook(book);
         w.setExchangeSymbol(NFO_COLON + NIFTY + symbolPrefix + strike + optionSuffix);
         w.setInstrument(NIFTY + symbolPrefix + strike + optionSuffix);
         w.setSide(tpl.getSide());
@@ -90,21 +153,33 @@ public class ComputeUtil {
     }
 
 	/**
-	 * Sets pointsPnl = bankedPoints (from all prior recenter + rollover segments) + the current
-	 * (final) segment's points: (exit - baseline) for LONG, (baseline - exit) for SHORT, where
-	 * baseline is the strike-center of the legs being closed. Sets result WIN/LOSS by sign.
-	 * Falls back to entrySpot if baselineSpot is absent (legacy rows pre-dating the baseline split).
+	 * Sets pointsPnl = banked points (from all prior recenter + rollover segments) + the current
+	 * (final) segment's points: (exit - baseline) for LONG, (baseline - exit) for SHORT. The
+	 * chain is per book — the SYNTH_WEEKLY chain (baselineSpot/bankedPoints) when weekly legs
+	 * traded, else the LONG_MONTHLY chain — and both telescope to the same total spot move, so
+	 * pointsPnl is the signal's spot move regardless of which chain computed it. Falls back to
+	 * entrySpot if the baseline is absent (legacy rows pre-dating the baseline split).
 	 * Orphan-origin trades (a PARTIAL open whose surviving legs were later flattened) are skipped:
 	 * synthetic points assume a complete CE+PE pair, so pointsPnl stays null and calcPnL derives
 	 * the WIN/LOSS result from actual leg PnL instead.
+	 *
+	 * result is WIN/LOSS by points sign only when weekly legs traded (the delta-1 synthetic
+	 * tracks spot). A monthly-only signal leaves result null here: a bought option's rupee
+	 * outcome diverges from the spot sign (theta can turn a small spot-points winner into a
+	 * rupee loser), so calcPnL derives WIN/LOSS from net actual PnL instead.
 	 */
 	public void calcTradeOutcome(Position trade) {
 		if(trade != null) {
-			if (trade.getLegs().stream().anyMatch(ComputeUtil::neverTraded)) {
+			if (trade.getLegs().stream().anyMatch(LegScope::neverTraded)) {
 				log.info("Orphan-origin trade id={} — synthetic points skipped; result derives from leg PnL in calcPnL", trade.getId());
 				return;
 			}
-			double baseline = trade.getBaselineSpot() != null ? trade.getBaselineSpot()
+			boolean weeklyTraded = trade.getLegs().stream().anyMatch(l -> SYNTH_WEEKLY.equals(LegScope.bookOf(l)));
+			Double chainBaseline = weeklyTraded ? trade.getBaselineSpot()
+					: (trade.getMonthlyBaselineSpot() != null ? trade.getMonthlyBaselineSpot() : trade.getBaselineSpot());
+			Double chainBanked = weeklyTraded ? trade.getBankedPoints()
+					: (trade.getMonthlyBankedPoints() != null ? trade.getMonthlyBankedPoints() : trade.getBankedPoints());
+			double baseline = chainBaseline != null ? chainBaseline
 					: (trade.getEntrySpot() != null ? trade.getEntrySpot() : 0.0);
 			BigDecimal basePrice = BigDecimal.valueOf(baseline);
 			BigDecimal exitPrice = BigDecimal.valueOf(trade.getExitSpot());
@@ -117,18 +192,27 @@ public class ComputeUtil {
 				if(basePrice.compareTo(exitPrice) < 0 || basePrice.compareTo(exitPrice) > 0)
 					segmentPoints = basePrice.subtract(exitPrice).doubleValue();
 			}
-			double banked = trade.getBankedPoints() != null ? trade.getBankedPoints() : 0.0;
+			double banked = chainBanked != null ? chainBanked : 0.0;
 			double totalPoints = banked + segmentPoints;
 			trade.setPointsPnl(totalPoints);
+			if (!weeklyTraded) {
+				log.info("Monthly-only trade id={} — pointsPnl={} recorded; WIN/LOSS derives from rupee PnL in calcPnL",
+						trade.getId(), totalPoints);
+				return;
+			}
 			trade.setResult(totalPoints > 0 ? WIN : LOSS);
 		}
 	}
 
 	/**
-	 * Groups legs by moneyness (each group is one CE+PE pair across all segments at that
-	 * strike offset), computes per-leg actualPnl = qty × (sold − bought), aggregates pair-level
-	 * actual/expected PnL and brokerage, then sets trade-level brokerage, expectedPnl,
-	 * actualPnl (= total actual − brokerage), pnlCapturePct, and lots.
+	 * Runs per BOOK over the shared row, then sums: within each book, groups that book's legs
+	 * by moneyness (each group is one CE+PE pair across all segments at that strike offset —
+	 * per book, because a weekly ATM leg and a monthly ATM leg must never pair), computes
+	 * per-leg actualPnl = qty × (sold − bought), aggregates pair-level actual/expected PnL and
+	 * brokerage, then sets trade-level brokerage, expectedPnl, actualPnl (= total actual −
+	 * brokerage), pnlCapturePct, and lots as CROSS-BOOK CUMULATIVE totals — the signal's
+	 * numbers, per the one-position-per-signal model. Each book's expected-PnL denominator
+	 * uses its OWN banked chain and factor (monthly 0.5 futures-equivalent, weekly 1.0).
 	 *
 	 * Per-leg expectedPnl = qty × the spot points of the leg's own segment — the full move
 	 * available to its CE+PE pair (synthetic delta ≈ 1). Recenter/rollover stamp it when they
@@ -143,17 +227,17 @@ public class ComputeUtil {
 	 * PnL and charges are computed from the surviving legs alone, expectedPnl/capture stay
 	 * null (a single leg has no full-move denominator), and WIN/LOSS falls back to the sign
 	 * of net actual PnL since calcTradeOutcome leaves result null for these trades.
+	 *
+	 * LONG_MONTHLY (single bought leg, 2 monthly lots ≈ delta 1 per futures-equivalent):
+	 * expected PnL uses (qty / 2) × points — the futures-equivalent yardstick — so both books'
+	 * pnlCapturePct read on the same scale: a monthly leg fully capturing the move reads ~100%,
+	 * gamma can push it above, theta below. WIN/LOSS comes from the rupee fallback below since
+	 * calcTradeOutcome leaves result null for this book.
 	 */
 	public void calcPnL(Position trade) {
 		if (trade == null) return;
-		boolean orphanOrigin = trade.getLegs().stream().anyMatch(ComputeUtil::neverTraded);
+		boolean orphanOrigin = trade.getLegs().stream().anyMatch(LegScope::neverTraded);
 		if (trade.getPointsPnl() == null && !orphanOrigin) return;
-
-		Map<String, List<WeeklyLeg>> pairs = trade.getLegs().stream()
-				.collect(Collectors.groupingBy(WeeklyLeg::getMoneyness));
-
-		double banked = trade.getBankedPoints() != null ? trade.getBankedPoints() : 0.0;
-		Double finalSegmentPoints = trade.getPointsPnl() != null ? trade.getPointsPnl() - banked : null;
 
 		double totalBrokerage  = 0.0;
 		double totalExpectedPnL = 0.0;
@@ -162,35 +246,51 @@ public class ComputeUtil {
 		boolean anyFullPair    = false;
 		boolean anyLegComputed = false;
 
-		for (List<WeeklyLeg> pairLegs : pairs.values()) {
-			List<WeeklyLeg> traded = pairLegs.stream().filter(w -> !neverTraded(w)).toList();
-			if (traded.isEmpty()) continue;
-			boolean allPresent = traded.stream().allMatch(w ->
-					w.getSellFillPrice() != null && w.getBuyFillPrice() != null &&
-					w.getQuantity()  != null && w.getLots()     != null &&
-					w.getOpenCharges()  != null && w.getCloseCharges() != null);
-			if (!allPresent) continue;
+		for (String book : List.of(SYNTH_WEEKLY, LONG_MONTHLY)) {
+			List<WeeklyLeg> bookLegs = LegScope.of(trade, book);
+			if (bookLegs.isEmpty()) continue;
 
-			boolean fullPair = traded.size() == pairLegs.size() && finalSegmentPoints != null;
-			traded.forEach(w -> {
-				double actualLegPnL = rnd(w.getQuantity() * (w.getSellFillPrice() - w.getBuyFillPrice()));
-				w.setActualPnl(actualLegPnL);
-				if (fullPair) {
-					if (w.getExpectedPnl() == null) {
-						w.setExpectedPnl(rnd(w.getQuantity() * finalSegmentPoints));
+			double banked = LONG_MONTHLY.equals(book)
+					? (trade.getMonthlyBankedPoints() != null ? trade.getMonthlyBankedPoints()
+							: (trade.getBankedPoints() != null ? trade.getBankedPoints() : 0.0))
+					: (trade.getBankedPoints() != null ? trade.getBankedPoints() : 0.0);
+			Double finalSegmentPoints = trade.getPointsPnl() != null ? trade.getPointsPnl() - banked : null;
+			double expectedQtyFactor = LONG_MONTHLY.equals(book) ? 0.5 : 1.0;
+
+			Map<String, List<WeeklyLeg>> pairs = bookLegs.stream()
+					.collect(Collectors.groupingBy(WeeklyLeg::getMoneyness));
+
+			for (List<WeeklyLeg> pairLegs : pairs.values()) {
+				List<WeeklyLeg> traded = pairLegs.stream().filter(w -> !LegScope.neverTraded(w)).toList();
+				if (traded.isEmpty()) continue;
+				boolean allPresent = traded.stream().allMatch(w ->
+						w.getSellFillPrice() != null && w.getBuyFillPrice() != null &&
+						w.getQuantity()  != null && w.getLots()     != null &&
+						w.getOpenCharges()  != null && w.getCloseCharges() != null);
+				if (!allPresent) continue;
+
+				boolean fullPair = traded.size() == pairLegs.size() && finalSegmentPoints != null;
+				final Double segmentForBook = finalSegmentPoints;
+				traded.forEach(w -> {
+					double actualLegPnL = rnd(w.getQuantity() * (w.getSellFillPrice() - w.getBuyFillPrice()));
+					w.setActualPnl(actualLegPnL);
+					if (fullPair) {
+						if (w.getExpectedPnl() == null) {
+							w.setExpectedPnl(rnd(w.getQuantity() * expectedQtyFactor * segmentForBook));
+						}
+						w.setPnlCapturePct(formatPnLPercent(actualLegPnL, w.getExpectedPnl()));
 					}
-					w.setPnlCapturePct(formatPnLPercent(actualLegPnL, w.getExpectedPnl()));
-				}
-			});
-			anyLegComputed = true;
+				});
+				anyLegComputed = true;
 
-			totalActualPnL += traded.stream().mapToDouble(WeeklyLeg::getActualPnl).sum();
-			totalBrokerage += traded.stream()
-					.mapToDouble(w -> w.getOpenCharges() + w.getCloseCharges()).sum();
-			totalLots      += traded.get(0).getLots();
-			if (fullPair) {
-				totalExpectedPnL += rnd(traded.get(0).getQuantity() * trade.getPointsPnl());
-				anyFullPair = true;
+				totalActualPnL += traded.stream().mapToDouble(WeeklyLeg::getActualPnl).sum();
+				totalBrokerage += traded.stream()
+						.mapToDouble(w -> w.getOpenCharges() + w.getCloseCharges()).sum();
+				totalLots      += traded.get(0).getLots();
+				if (fullPair) {
+					totalExpectedPnL += rnd(traded.get(0).getQuantity() * expectedQtyFactor * trade.getPointsPnl());
+					anyFullPair = true;
+				}
 			}
 		}
 
@@ -202,17 +302,6 @@ public class ComputeUtil {
 		if (trade.getResult() == null && anyLegComputed) {
 			trade.setResult(trade.getActualPnl() > 0 ? WIN : LOSS);
 		}
-	}
-
-	/**
-	 * A leg that never existed at the broker: FAILED at open with no order placed and no fills.
-	 * Its presence marks an orphan-origin (PARTIAL) trade. Distinct from a leg whose CLOSE
-	 * failed — that one has an open order id and an open-side fill price, and still represents
-	 * a real broker position.
-	 */
-	private static boolean neverTraded(WeeklyLeg w) {
-		return FAILED.equals(w.getStatus()) && w.getOpenOrderId() == null
-				&& w.getBuyFillPrice() == null && w.getSellFillPrice() == null;
 	}
 
 	/**
@@ -267,15 +356,38 @@ public class ComputeUtil {
 		});
 	}
 
+	/**
+	 * ONE capital-chain step per signal: startingCapital/endingCapital stamp the row with the
+	 * account capital before and after the signal's CUMULATIVE actualPnl (all books), and
+	 * currentCapital advances once. Runs only when the row is terminal (PostTradeService
+	 * gates on LegScope.isTerminal), so a signal with an unconfirmed leg never half-stamps.
+	 * The sizing fields (possibleLots, currentRiskPerLot) are weekly-margin-regime math —
+	 * definedRiskPerLot means NRML margin per synthetic lot — so they update only when the
+	 * signal traded weekly legs, sized by the WEEKLY lots (a monthly "lot" costs ~premium,
+	 * an order of magnitude less), and an unset/zero definedRiskPerLot skips them instead
+	 * of poisoning possibleLots via Infinity-cast or an unboxing NPE.
+	 */
 	public void recalculateCapital(Position closedTrade) {
 		TradeCapital capital = tradeCapital.getTradeCapital();
 		closedTrade.setStartingCapital(capital.getCurrentCapital());
 		closedTrade.setEndingCapital(capital.getCurrentCapital() + closedTrade.getActualPnl());
 		capital.setCurrentCapital(closedTrade.getEndingCapital());
-		int currentLots = closedTrade.getLots();
-		int possibleLots = (int) (capital.getCurrentCapital() / capital.getDefinedRiskPerLot());
-		capital.setPossibleLots(possibleLots > currentLots ? possibleLots : 0);
-		capital.setCurrentRiskPerLot((int)(closedTrade.getEndingCapital() / capital.getDefinedRiskPerLot()));
+		int weeklyLots = LegScope.of(closedTrade, SYNTH_WEEKLY).stream()
+				.filter(w -> !LegScope.neverTraded(w) && w.getLots() != null)
+				.mapToInt(WeeklyLeg::getLots).max().orElse(0);
+		if (weeklyLots <= 0) {
+			tradeCapital.save(capital);
+			return;
+		}
+		Integer riskPerLot = capital.getDefinedRiskPerLot();
+		if (riskPerLot == null || riskPerLot <= 0) {
+			log.warn("recalculateCapital: definedRiskPerLot is {} — capital chain updated, lot sizing skipped", riskPerLot);
+			tradeCapital.save(capital);
+			return;
+		}
+		int possibleLots = (int) (capital.getCurrentCapital() / riskPerLot);
+		capital.setPossibleLots(possibleLots > weeklyLots ? possibleLots : 0);
+		capital.setCurrentRiskPerLot((int)(closedTrade.getEndingCapital() / riskPerLot));
 		tradeCapital.save(capital);
 	}
 

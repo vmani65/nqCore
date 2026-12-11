@@ -31,6 +31,8 @@
         .trade-row:hover { background: #f8fafc; }
         .child-row { display: none; }
         .child-row.open { display: table-row; }
+        .sig-child { display: none; }
+        .sig-child.open { display: table-row; }
 
         /* Outcome badges */
         .badge-win    { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
@@ -169,6 +171,12 @@
                     <button onclick="setFilter('LIVE')" id="fLive" class="filter-btn px-3 py-1 rounded-md text-xs font-medium text-gray-500 hover:text-gray-700">Live</button>
                     <button onclick="setFilter('CLOSED')" id="fClosed" class="filter-btn px-3 py-1 rounded-md text-xs font-medium text-gray-500 hover:text-gray-700">Closed</button>
                 </div>
+                <select id="bookFilter" onchange="setBookFilter(this.value)" style="display:none;"
+                        class="px-2 py-1 border border-gray-200 rounded-md text-xs bg-white cursor-pointer text-gray-700 outline-none">
+                    <option value="ALL">Both Books</option>
+                    <option value="SYNTH_WEEKLY">Weekly</option>
+                    <option value="LONG_MONTHLY">Monthly</option>
+                </select>
                 <!-- Trade count -->
                 <span id="tradeCount" class="text-xs text-gray-400" style="display:none;"></span>
                 <!-- Buttons -->
@@ -252,6 +260,7 @@
                             <th class="px-4 py-3 text-right font-semibold text-gray-500">Actual P&amp;L</th>
                             <th class="px-4 py-3 text-right font-semibold text-gray-500">Diff%</th>
                             <th class="px-4 py-3 text-right font-semibold text-gray-500">Brokerage</th>
+                            <th class="px-4 py-3 text-left font-semibold text-gray-500">Book</th>
                             <th class="px-4 py-3 text-left font-semibold text-gray-500">Strategy</th>
                         </tr>
                     </thead>
@@ -316,7 +325,7 @@
 
     function statusBadge(status) {
         if (!status) return '—';
-        const cls = status === 'LIVE' ? 'badge-open' : (status === 'FAILED' || status === 'PARTIAL') ? 'badge-loss' : 'badge-closed';
+        const cls = status === 'LIVE' ? 'badge-open' : (status === 'FAILED' || status === 'PARTIAL' || status === 'PENDING_CLOSE') ? 'badge-loss' : 'badge-closed';
         return badge(status, cls);
     }
 
@@ -325,6 +334,12 @@
         if (dir === 'LONG')  return badge('▲ LONG', 'badge-long');
         if (dir === 'SHORT') return badge('▼ SHORT', 'badge-short');
         return badge(dir, 'badge-closed');
+    }
+
+    function bookBadge(book) {
+        if (book === 'LONG_MONTHLY')
+            return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-violet-50 text-violet-700">MONTHLY</span>`;
+        return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700">WEEKLY</span>`;
     }
 
     function txnBadge(type) {
@@ -352,6 +367,7 @@
             return `
                 <tr class="border-b border-gray-100 hover:bg-white transition-colors">
                     <td class="py-2 pl-3 pr-2 font-mono text-[11px] text-gray-800 truncate" title="${c.exchangeSymbol || ''}">${c.exchangeSymbol || '—'}</td>
+                    <td class="py-2 px-2 text-center">${bookBadge(c.book || 'SYNTH_WEEKLY')}</td>
                     <td class="py-2 px-2 text-center">${statusBadge(c.status)}</td>
                     <td class="py-2 px-2 text-center">${txnBadge(c.side)}</td>
                     <td class="py-2 px-2 text-right font-mono text-[11px] text-gray-700">${c.buyFillPrice != null ? '₹' + fmt(c.buyFillPrice) : '—'}</td>
@@ -364,40 +380,44 @@
                     <td class="py-2 px-2 text-right font-mono text-[11px] text-gray-600">${c.quantity != null ? c.quantity : '—'}</td>
                     <td class="py-2 px-2 text-right font-mono text-[11px] text-gray-500">${c.marginRequired != null ? '₹' + fmt(c.marginRequired) : '—'}</td>
                     <td class="py-2 px-2 text-right font-mono text-[11px] text-gray-400">${c.openCharges != null ? '₹' + fmt(c.openCharges) : '—'}</td>
-                    <td class="py-2 pl-2 pr-3 text-right font-mono text-[11px] text-gray-400">${c.closeCharges != null ? '₹' + fmt(c.closeCharges) : '—'}</td>
+                    <td class="py-2 px-2 text-right font-mono text-[11px] text-gray-400">${c.closeCharges != null ? '₹' + fmt(c.closeCharges) : '—'}</td>
+                    <td class="py-2 pl-2 pr-3 text-right font-mono text-[11px] text-gray-400">${c.openSpreadPaid != null ? c.openSpreadPaid : '—'} / ${c.closeSpreadPaid != null ? c.closeSpreadPaid : '—'}</td>
                 </tr>`;
         }).join('');
 
         // One parent-table row spanning all 15 cols, containing its own mini-table
         return `
         <tr class="child-row" data-parent="${parentId}">
-            <td colspan="15" class="p-0 bg-slate-50">
+            <td colspan="16" class="p-0 bg-slate-50">
                 <div class="border-l-4 ${accentBorder} ml-8 mr-0">
                     <table class="w-full text-xs border-collapse table-fixed">
                         <colgroup>
-                            <col style="width:17%">
-                            <col style="width:7%">
-                            <col style="width:5%">
-                            <col style="width:7%">
-                            <col style="width:7%">
-                            <col style="width:7%">
-                            <col style="width:7%">
-                            <col style="width:7%">
+                            <col style="width:12%">
                             <col style="width:6%">
                             <col style="width:7%">
                             <col style="width:5%">
+                            <col style="width:7%">
+                            <col style="width:7%">
+                            <col style="width:6%">
+                            <col style="width:7%">
+                            <col style="width:7%">
+                            <col style="width:6%">
+                            <col style="width:6%">
+                            <col style="width:5%">
                             <col style="width:6%">
                             <col style="width:6%">
                             <col style="width:6%">
+                            <col style="width:7%">
                         </colgroup>
                         <thead>
                             <tr class="${headerBg} border-b border-gray-200">
-                                <th colspan="14" class="py-1.5 pl-3 text-left text-[10px] font-bold ${headerColor} uppercase tracking-widest">
+                                <th colspan="16" class="py-1.5 pl-3 text-left text-[10px] font-bold ${headerColor} uppercase tracking-widest">
                                     ${legs.length} legs
                                 </th>
                             </tr>
                             <tr class="bg-gray-50 border-b border-gray-200">
                                 <th class="py-1.5 pl-3 pr-2 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Symbol</th>
+                                <th class="py-1.5 px-2 text-center text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Book</th>
                                 <th class="py-1.5 px-2 text-center text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Status</th>
                                 <th class="py-1.5 px-2 text-center text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Txn</th>
                                 <th class="py-1.5 px-2 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Bought</th>
@@ -410,7 +430,8 @@
                                 <th class="py-1.5 px-2 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Qty</th>
                                 <th class="py-1.5 px-2 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Margin</th>
                                 <th class="py-1.5 px-2 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Open Brok</th>
-                                <th class="py-1.5 pl-2 pr-3 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Close Brok</th>
+                                <th class="py-1.5 px-2 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide">Close Brok</th>
+                                <th class="py-1.5 pl-2 pr-3 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-wide" title="Effective spread paid vs mid at entry / exit (pts per unit)">Spread O/C</th>
                             </tr>
                         </thead>
                         <tbody>${legRows}</tbody>
@@ -420,44 +441,54 @@
         </tr>`;
     }
 
+    // One signal = one position row (both books' legs hang off it), so the log renders
+    // one row per trade — the old client-side signal grouping is gone because the
+    // grouping is now structural in the data model.
     function renderTrades(trades) {
         const tbody = document.getElementById('tradeBody');
         if (!trades || trades.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="15" class="text-center py-10 text-gray-400 text-xs">No trades found</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="16" class="text-center py-10 text-gray-400 text-xs">No trades found</td></tr>`;
             return;
         }
-
-        tbody.innerHTML = trades.map(t => {
-            const hasChildren = t.legs && t.legs.length > 0;
-            const chevron = hasChildren
-                ? `<svg class="chevron w-3.5 h-3.5 text-gray-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>`
-                : `<span class="w-3.5 h-3.5 inline-block"></span>`;
-
-            const childRows = buildChildRows(t.legs || [], t.id);
-
-            return `
-                <tr class="trade-row border-b border-gray-100" data-trade-id="${t.id}" onclick="toggleChildren(${t.id}, this)">
-                    <td class="px-4 py-3 text-center">${chevron}</td>
-                    <td class="px-4 py-3 font-mono text-gray-500 text-[11px]">#${t.id}</td>
-                    <td class="px-4 py-3 font-mono text-gray-700 text-[11px] whitespace-nowrap">${t.openedAt || '—'}</td>
-                    <td class="px-4 py-3 font-mono text-gray-400 text-[11px] whitespace-nowrap">${t.closedAt || '—'}</td>
-                    <td class="px-4 py-3">${directionBadge(t.direction)}</td>
-                    <td class="px-4 py-3">${statusBadge(t.status)}</td>
-                    <td class="px-4 py-3">${outcomeBadge(t.result)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-700">${t.entrySpot != null ? fmt(t.entrySpot) : '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-700">${t.exitSpot != null ? fmt(t.exitSpot) : '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-500">${t.pointsPnl != null ? fmt(t.pointsPnl) : '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-500">${t.expectedPnl != null ? '₹' + fmt(t.expectedPnl) : '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono ${pnlClass(t.actualPnl)}">${t.actualPnl != null ? '₹' + fmt(t.actualPnl) : '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-500">${t.pnlCapturePct || '—'}</td>
-                    <td class="px-4 py-3 text-right font-mono text-gray-500">${t.totalCharges != null ? '₹' + fmt(t.totalCharges) : '—'}</td>
-                    <td class="px-4 py-3 text-gray-500 text-[11px]">${t.strategyName || '—'}</td>
-                </tr>
-                ${childRows}`;
-        }).join('');
-
-        document.getElementById('tradeCount').textContent = `${trades.length} trade${trades.length !== 1 ? 's' : ''}`;
+        tbody.innerHTML = trades.map(t => positionRowHtml(t, '', '')).join('');
+        document.getElementById('tradeCount').textContent =
+            `${trades.length} trade${trades.length !== 1 ? 's' : ''}`;
         renderSummary(trades);
+    }
+
+    function positionRowHtml(t, extraClass, sigAttr) {
+        const hasChildren = t.legs && t.legs.length > 0;
+        const chevron = hasChildren
+            ? `<svg class="chevron w-3.5 h-3.5 text-gray-400 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>`
+            : `<span class="w-3.5 h-3.5 inline-block"></span>`;
+
+        const childRows = buildChildRows(t.legs || [], t.id);
+
+        return `
+            <tr class="trade-row border-b border-gray-100 ${extraClass}" ${sigAttr} data-trade-id="${t.id}" onclick="toggleChildren(${t.id}, this)">
+                <td class="px-4 py-3 text-center">${chevron}</td>
+                <td class="px-4 py-3 font-mono text-gray-500 text-[11px]">#${t.id}</td>
+                <td class="px-4 py-3 font-mono text-gray-700 text-[11px] whitespace-nowrap">${t.openedAt || '—'}</td>
+                <td class="px-4 py-3 font-mono text-gray-400 text-[11px] whitespace-nowrap">${t.closedAt || '—'}</td>
+                <td class="px-4 py-3">${directionBadge(t.direction)}</td>
+                <td class="px-4 py-3">${statusBadge(t.status)}</td>
+                <td class="px-4 py-3">${outcomeBadge(t.result)}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-700">${t.entrySpot != null ? fmt(t.entrySpot) : '—'}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-700">${t.exitSpot != null ? fmt(t.exitSpot) : '—'}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-500">${t.pointsPnl != null ? fmt(t.pointsPnl) : '—'}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-500">${t.expectedPnl != null ? '₹' + fmt(t.expectedPnl) : '—'}</td>
+                <td class="px-4 py-3 text-right font-mono ${pnlClass(t.actualPnl)}">${t.actualPnl != null ? '₹' + fmt(t.actualPnl) : '—'}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-500">${t.pnlCapturePct || '—'}</td>
+                <td class="px-4 py-3 text-right font-mono text-gray-500">${t.totalCharges != null ? '₹' + fmt(t.totalCharges) : '—'}</td>
+                <td class="px-4 py-3"><div class="flex gap-1">${booksOf(t).map(bookBadge).join('')}</div></td>
+                <td class="px-4 py-3 text-gray-500 text-[11px]">${t.strategyName || '—'}</td>
+            </tr>
+            ${childRows}`;
+    }
+
+    // The books that traded this signal; legacy rows with no leg books count as WEEKLY.
+    function booksOf(t) {
+        return t.books && t.books.length ? t.books : ['SYNTH_WEEKLY'];
     }
 
     function renderSummary(trades) {
@@ -488,6 +519,13 @@
         if (chevron) chevron.style.transform = isOpen ? '' : 'rotate(90deg)';
     }
 
+    let activeBook = 'ALL';
+
+    function setBookFilter(book) {
+        activeBook = book;
+        applyFilters();
+    }
+
     function setFilter(f) {
         activeFilter = f;
         document.querySelectorAll('.filter-btn').forEach(b => {
@@ -495,9 +533,18 @@
         });
         const active = document.getElementById('f' + f.charAt(0) + f.slice(1).toLowerCase());
         if (active) active.className = 'filter-btn px-3 py-1 rounded-md text-xs font-medium bg-white shadow-sm text-gray-700';
-        const filtered = f === 'ALL' ? allTrades
-            : f === 'LIVE' ? allTrades.filter(t => t.status === 'LIVE' || t.status === 'PARTIAL')
-            : allTrades.filter(t => t.status === f);
+        applyFilters();
+    }
+
+    // Status and book filter independently; the book filter matches any trade whose
+    // legs include the selected book (a shared row shows under both books).
+    function applyFilters() {
+        let filtered = activeFilter === 'ALL' ? allTrades
+            : activeFilter === 'LIVE' ? allTrades.filter(t => t.status === 'LIVE' || t.status === 'PARTIAL' || t.status === 'PENDING_CLOSE')
+            : allTrades.filter(t => t.status === activeFilter);
+        if (activeBook !== 'ALL') {
+            filtered = filtered.filter(t => booksOf(t).includes(activeBook));
+        }
         renderTrades(filtered);
     }
 
@@ -516,6 +563,7 @@
             document.getElementById('loadingState').style.display = 'none';
             document.getElementById('tableContainer').style.display = 'block';
             document.getElementById('filterBar').style.display = 'flex';
+            document.getElementById('bookFilter').style.display = 'inline-block';
             document.getElementById('tradeCount').style.display = 'inline';
             document.getElementById('unloadBtn').style.display = 'inline-flex';
             document.getElementById('loadBtn').style.display = 'none';
@@ -534,6 +582,7 @@
         document.getElementById('tradeBody').innerHTML = '';
         document.getElementById('tableContainer').style.display = 'none';
         document.getElementById('filterBar').style.display = 'none';
+        document.getElementById('bookFilter').style.display = 'none';
         document.getElementById('tradeCount').style.display = 'none';
         document.getElementById('unloadBtn').style.display = 'none';
         document.getElementById('loadBtn').style.display = 'inline-flex';
