@@ -30,16 +30,24 @@ import com.zerodhatech.models.User;
  */
 public interface KiteGateway {
 
-    /** Fetch last traded price for one or more instruments. Returns empty map on auth/network failure. */
+    /**
+     * Fetch last traded price for one or more instruments. Returns empty map on auth/network failure.
+     */
     Map<String, LTPQuote> getLTP(String[] instruments);
 
-    /** Place a single market order. Returns null on failure. */
+    /**
+     * Place a single market order. Returns null on failure.
+     */
     OrderResponse placeOrder(OrderParams params, String variety);
 
-    /** Fetch full quote (depth, LTP, OHLC) for one or more instruments. Returns empty map on failure. */
+    /**
+     * Fetch full quote (depth, LTP, OHLC) for one or more instruments. Returns empty map on failure.
+     */
     Map<String, Quote> getQuote(String[] instruments);
 
-    /** Modify a working LIMIT order's price (and qty). Returns true on success, false on any failure. */
+    /**
+     * Modify a working LIMIT order's price (and qty). Returns true on success, false on any failure.
+     */
     boolean modifyOrder(String orderId, double newPrice, int newQty, String variety);
 
     /**
@@ -52,7 +60,9 @@ public interface KiteGateway {
      */
     boolean cancelOrder(String orderId, String variety);
 
-    /** Fetch status-transition history for an order. Last entry = current state. Returns empty list on failure. */
+    /**
+     * Fetch status-transition history for an order. Last entry = current state. Returns empty list on failure.
+     */
     List<Order> getOrderHistory(String orderId);
 
     /**
@@ -69,29 +79,45 @@ public interface KiteGateway {
      */
     List<com.zerodhatech.models.Position> getNetPositions();
 
-    /** Place an auto-sliced order for large quantities. Returns empty list on failure. */
+    /**
+     * Place an auto-sliced order for large quantities. Returns empty list on failure.
+     */
     List<BulkOrderResponse> placeAutoSliceOrder(OrderParams params, String variety);
 
-    /** Fetch margin + brokerage for a basket of params. Returns empty list on failure. */
+    /**
+     * Fetch margin + brokerage for a basket of params. Returns empty list on failure.
+     */
     List<MarginCalculationData> getMarginCalculation(List<MarginCalculationParams> params);
 
-    /** EOD-exact per-order charges via /charges/orders. Empty list on failure. */
+    /**
+     * EOD-exact per-order charges via /charges/orders. Empty list on failure.
+     */
     List<ContractNote> getVirtualContractNote(List<ContractNoteParams> params);
 
-    /** Basket margin (initial + final with hedge benefit) via /margins/basket. Null on failure. */
+    /**
+     * Basket margin (initial + final with hedge benefit) via /margins/basket. Null on failure.
+     */
     CombinedMarginData getCombinedMarginCalculation(List<MarginCalculationParams> params,
                                                     boolean considerPositions);
 
-    /** Fetch executed trades for a single orderId. Returns empty list on failure. */
+    /**
+     * Fetch executed trades for a single orderId. Returns empty list on failure.
+     */
     List<com.zerodhatech.models.Trade> getOrderTrades(String singleOrderId);
 
-    /** Fetch all instruments for an exchange. Returns empty list on failure. */
+    /**
+     * Fetch all instruments for an exchange. Returns empty list on failure.
+     */
     List<Instrument> getInstruments(String exchange);
 
-    /** Generate a Kite session from a request token. Returns null on failure. */
+    /**
+     * Generate a Kite session from a request token. Returns null on failure.
+     */
     User generateSession(String requestToken, String apiSecret);
 
-    /** Get the Kite login URL. */
+    /**
+     * Get the Kite login URL.
+     */
     String getLoginURL();
 
     /**

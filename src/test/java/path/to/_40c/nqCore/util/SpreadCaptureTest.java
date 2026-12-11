@@ -48,9 +48,9 @@ class SpreadCaptureTest {
 
     private static final String INS = "NIFTY26AUG24500CE";
 
-    // ---------------------------------------------------------------
-    // Helper math
-    // ---------------------------------------------------------------
+    /**
+     * Helper math.
+     */
 
     @Test
     @DisplayName("BUY above mid and SELL below mid are positive; price improvement is negative")
@@ -81,9 +81,9 @@ class SpreadCaptureTest {
                 .as("crossed book rejected").isNull();
     }
 
-    // ---------------------------------------------------------------
-    // Service wiring
-    // ---------------------------------------------------------------
+    /**
+     * Service wiring.
+     */
 
     private PositionRepository repo;
     private PositionUtil util;

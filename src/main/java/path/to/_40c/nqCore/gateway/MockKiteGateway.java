@@ -46,13 +46,17 @@ import static com.zerodhatech.kiteconnect.utils.Constants.ORDER_COMPLETE;
 @Profile("mock")
 @Slf4j
 public class MockKiteGateway implements KiteGateway {
-    /** Parses trailing strike+option-type from instrument symbols: e.g. NIFTY24D1922500CE → 22500/CE. */
+    /**
+     * Parses trailing strike+option-type from instrument symbols: e.g. NIFTY24D1922500CE → 22500/CE.
+     */
     private static final Pattern STRIKE_PATTERN = Pattern.compile("(\\d{4,6})(CE|PE)$");
 
     private static final AtomicLong orderCounter = new AtomicLong(1000);
     private final Random random = new Random();
 
-    /** Execution price recorded per mock order ID; replayed by getOrderTrades for consistency. */
+    /**
+     * Execution price recorded per mock order ID; replayed by getOrderTrades for consistency.
+     */
     private final ConcurrentHashMap<String, Double> executionPrices = new ConcurrentHashMap<>();
 
     /**
@@ -76,7 +80,9 @@ public class MockKiteGateway implements KiteGateway {
 
     private enum FillMode { INSTANT, NEVER, AFTER_MODIFIES }
 
-    /** Lifecycle of one mock order: OPEN → COMPLETE (fill) or CANCELLED. */
+    /**
+     * Lifecycle of one mock order: OPEN → COMPLETE (fill) or CANCELLED.
+     */
     private static final class MockOrderState {
         final String symbol;
         final String txn;
@@ -96,13 +102,17 @@ public class MockKiteGateway implements KiteGateway {
         }
     }
 
-    /** Parses mock.fill-mode at startup; invalid values degrade to INSTANT. */
+    /**
+     * Parses mock.fill-mode at startup; invalid values degrade to INSTANT.
+     */
     @jakarta.annotation.PostConstruct
     void initFillMode() {
         setFillMode(fillModeRaw);
     }
 
-    /** Runtime hook for E2E scripting: "INSTANT", "NEVER", or "AFTER_MODIFIES:2". */
+    /**
+     * Runtime hook for E2E scripting: "INSTANT", "NEVER", or "AFTER_MODIFIES:2".
+     */
     public void setFillMode(String raw) {
         try {
             String s = raw == null ? "INSTANT" : raw.trim().toUpperCase();
@@ -120,15 +130,19 @@ public class MockKiteGateway implements KiteGateway {
         }
     }
 
-    /** Mock WS counterpart — used by placeOrder to inject synthetic fill events that
-     *  drive PositionUtil.placeGraduatedLimit's D₂ WS-await path. */
+    /**
+     * Mock WS counterpart — used by placeOrder to inject synthetic fill events that
+     *  drive PositionUtil.placeGraduatedLimit's D₂ WS-await path.
+     */
     private final MockKiteOrderStream orderStream;
 
     public MockKiteGateway(MockKiteOrderStream orderStream) {
         this.orderStream = orderStream;
     }
 
-    /** Simulated NIFTY spot — drifts ±50 per getLTP call, clamped to [23000, 26000]. */
+    /**
+     * Simulated NIFTY spot — drifts ±50 per getLTP call, clamped to [23000, 26000].
+     */
     private volatile double niftySpot = 24500.0;
 
     @Override
@@ -339,7 +353,9 @@ public class MockKiteGateway implements KiteGateway {
         return List.of(response);
     }
 
-    /** Market-order slippage: BUYs pay 0.1–0.4% above LTP, SELLs receive 0.1–0.4% below. */
+    /**
+     * Market-order slippage: BUYs pay 0.1–0.4% above LTP, SELLs receive 0.1–0.4% below.
+     */
     private double applySlippage(Double basePrice, String side) {
         if (basePrice == null) return 0.0;
         double slippagePct = 0.001 + random.nextDouble() * 0.003;
@@ -366,7 +382,9 @@ public class MockKiteGateway implements KiteGateway {
         return result;
     }
 
-    /** Approximates NRML margin as 15% of notional (spot × qty) with ±5% noise. */
+    /**
+     * Approximates NRML margin as 15% of notional (spot × qty) with ±5% noise.
+     */
     private double calcMargin(int quantity, double spot) {
         double notional = spot * quantity;
         double baseMargin = notional * 0.15;
@@ -500,14 +518,18 @@ public class MockKiteGateway implements KiteGateway {
         return out;
     }
 
-    /** NSE monthly naming: NIFTY{yy}{MMM}, e.g. 26AUG. */
+    /**
+     * NSE monthly naming: NIFTY{yy}{MMM}, e.g. 26AUG.
+     */
     private static String monthlyPrefix(java.time.LocalDate expiry) {
         String yy = String.format("%02d", expiry.getYear() % 100);
         String mon = expiry.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).toUpperCase();
         return yy + mon;
     }
 
-    /** NSE weekly naming: NIFTY{yy}{m}{dd} with m = 1-9 / O / N / D, e.g. 26812 for 2026-08-12. */
+    /**
+     * NSE weekly naming: NIFTY{yy}{m}{dd} with m = 1-9 / O / N / D, e.g. 26812 for 2026-08-12.
+     */
     private static String weeklyPrefix(java.time.LocalDate expiry) {
         String yy = String.format("%02d", expiry.getYear() % 100);
         int m = expiry.getMonthValue();

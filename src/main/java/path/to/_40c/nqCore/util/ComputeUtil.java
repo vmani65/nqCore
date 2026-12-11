@@ -118,7 +118,9 @@ public class ComputeUtil {
         return cfg == null || cfg.getThisWeekSymbol() == null ? null : NIFTY + cfg.getThisWeekSymbol();
     }
 
-	/** Monthly counterpart of weeklyContractPrefix (e.g. NIFTY26AUG), null when unconfigured. */
+	/**
+	 * Monthly counterpart of weeklyContractPrefix (e.g. NIFTY26AUG), null when unconfigured.
+	 */
 	public String monthlyContractPrefix() {
         SymbolConfig cfg = monthlySymbolCache.get();
         return cfg == null || cfg.getThisWeekSymbol() == null ? null : NIFTY + cfg.getThisWeekSymbol();
@@ -146,7 +148,9 @@ public class ComputeUtil {
         return w;
     }
 
-    /** Format signed offset_pts as a stable label used for per-strike leg grouping in calcPnL. */
+    /**
+     * Format signed offset_pts as a stable label used for per-strike leg grouping in calcPnL.
+     */
     private static String formatMoneyness(int offsetPts) {
         if (offsetPts == 0) return "ATM";
         return offsetPts > 0 ? "ATM+" + offsetPts : "ATM" + offsetPts;

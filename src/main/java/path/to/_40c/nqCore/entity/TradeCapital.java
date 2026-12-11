@@ -34,15 +34,21 @@ public class TradeCapital {
     @Column(name = "possible_lots", nullable = true)
     private Integer possibleLots;
 
-    /** Derived (not persisted): max peak_margin/lot across trades closed in last 30 days. */
+    /**
+     * Derived (not persisted): max peak_margin/lot across trades closed in last 30 days.
+     */
     @Transient
     private Integer highestNrmlCostPerLot;
 
-    /** Derived (not persisted): mean peak_margin/lot across trades closed in last 30 days. */
+    /**
+     * Derived (not persisted): mean peak_margin/lot across trades closed in last 30 days.
+     */
     @Transient
     private Integer averageNrmlCostPerLot;
 
-    /** Derived (not persisted): min peak_margin/lot across trades closed in last 30 days. */
+    /**
+     * Derived (not persisted): min peak_margin/lot across trades closed in last 30 days.
+     */
     @Transient
     private Integer lowestNrmlCostPerLot;
 

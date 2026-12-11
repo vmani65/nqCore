@@ -65,9 +65,9 @@ class MonthlySymbolServiceTest {
         when(repo.findById(MONTHLY_ID)).thenReturn(Optional.empty());
     }
 
-    // ---------------------------------------------------------------
-    // Row + cache ownership
-    // ---------------------------------------------------------------
+    /**
+     * Row + cache ownership.
+     */
 
     @Test
     @DisplayName("save upserts row id=2 only and fills the monthly cache slot — weekly row never touched")
@@ -98,9 +98,9 @@ class MonthlySymbolServiceTest {
         verify(repo, never()).findById(WEEKLY_ID);
     }
 
-    // ---------------------------------------------------------------
-    // Contract resolution + sync
-    // ---------------------------------------------------------------
+    /**
+     * Contract resolution + sync.
+     */
 
     @Test
     @DisplayName("monthly expiry is the latest expiry of each month; weeklies in between are ignored")

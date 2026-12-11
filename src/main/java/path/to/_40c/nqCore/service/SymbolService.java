@@ -72,14 +72,18 @@ public abstract class SymbolService {
         return repo.findById(rowId).orElse(null);
     }
 
-    /** Warms this calendar's slot at startup; afterLoad lets a calendar fix up the row first. */
+    /**
+     * Warms this calendar's slot at startup; afterLoad lets a calendar fix up the row first.
+     */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void warmCache() {
         repo.findById(rowId).ifPresent(cfg -> cache.set(afterLoad(cfg)));
     }
 
-    /** Hook for calendar-specific fixups while warming (weekly backfills a null scope). */
+    /**
+     * Hook for calendar-specific fixups while warming (weekly backfills a null scope).
+     */
     protected SymbolConfig afterLoad(SymbolConfig cfg) {
         return cfg;
     }

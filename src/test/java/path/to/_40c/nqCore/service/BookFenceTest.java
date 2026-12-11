@@ -44,7 +44,9 @@ class BookFenceTest {
                 mock(WeeklySymbolService.class), mock(PostTradeService.class));
     }
 
-    /** Real close service (mocked deps) so the roll's per-leg close bookkeeping runs for real. */
+    /**
+     * Real close service (mocked deps) so the roll's per-leg close bookkeeping runs for real.
+     */
     private static PositionCloseService realCloseService() {
         return new PositionCloseService(mock(PositionRepository.class), mock(PositionUtil.class),
                 mock(ComputeUtil.class), mock(PendingCloseReconciler.class), mock(PendingOpenReconciler.class));

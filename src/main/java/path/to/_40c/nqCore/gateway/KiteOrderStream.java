@@ -34,9 +34,13 @@ public interface KiteOrderStream {
      */
     CompletableFuture<Order> awaitTerminal(String orderId);
 
-    /** Drop awaiter + cached event for this orderId. Safe to call multiple times. */
+    /**
+     * Drop awaiter + cached event for this orderId. Safe to call multiple times.
+     */
     void cancel(String orderId);
 
-    /** True when the underlying transport is connected and receiving events. */
+    /**
+     * True when the underlying transport is connected and receiving events.
+     */
     boolean isHealthy();
 }

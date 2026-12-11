@@ -314,7 +314,9 @@ class MonthlyFlipServiceTest {
         assertThat(service.interleaveAvailable()).isFalse();
     }
 
-    // ─── helpers ────────────────────────────────────────────────────────────────────────────
+    /**
+     * Helpers.
+     */
 
     private void stubClose(int slice, ExecResult er) {
         when(util.placeAggressiveOrder(any(), eq(CE), eq(SELL), eq(65), eq("EXIT[" + slice + "]"),

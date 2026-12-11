@@ -51,7 +51,9 @@ import path.to._40c.nqCore.util.PositionUtil.ExecResult;
 @Slf4j
 public class MonthlyFlipService {
 
-    /** Floor on any single slice's patient budget, so late slices are never starved to nothing. */
+    /**
+     * Floor on any single slice's patient budget, so late slices are never starved to nothing.
+     */
     private static final long MIN_SLICE_WAIT_MS = 60_000L;
 
     private final PositionUtil positionUtil;
@@ -77,7 +79,9 @@ public class MonthlyFlipService {
         this.pendingOpenReconciler = pendingOpenReconciler;
     }
 
-    /** The two positions a flip touches; either may be null (nothing held / nothing opened). */
+    /**
+     * The two positions a flip touches; either may be null (nothing held / nothing opened).
+     */
     public record FlipOutcome(Position closed, Position opened) {}
 
     /**

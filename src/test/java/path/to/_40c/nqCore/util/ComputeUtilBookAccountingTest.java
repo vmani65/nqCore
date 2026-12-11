@@ -48,9 +48,9 @@ class ComputeUtilBookAccountingTest {
         computeUtil = new ComputeUtil(mock(WeeklySymbolCache.class), mock(path.to._40c.nqCore.service.MonthlySymbolCache.class), mock(LegTemplateCache.class), capitalRepo);
     }
 
-    // ---------------------------------------------------------------
-    // WIN/LOSS source
-    // ---------------------------------------------------------------
+    /**
+     * WIN/LOSS source.
+     */
 
     /**
      * 2 monthly lots (130 qty) bought at 212, sold at 205 after a +20-pt drift: spot won, theta
@@ -105,9 +105,9 @@ class ComputeUtilBookAccountingTest {
         assertThat(trade.getExpectedPnl()).as("weekly expected = full qty × points").isEqualTo(65000.0);
     }
 
-    // ---------------------------------------------------------------
-    // Capital semantics
-    // ---------------------------------------------------------------
+    /**
+     * Capital semantics.
+     */
 
     @Test
     @DisplayName("monthly-only close flows through the capital chain but leaves lot sizing untouched")

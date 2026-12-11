@@ -190,7 +190,9 @@ public class PositionOpenService {
         return positionRepository.save(trade);
     }
 
-    /** "instrument STATUS order=id" per unsettled leg, for the blocked-open / blocked-roll log lines. */
+    /**
+     * "instrument STATUS order=id" per unsettled leg, for the blocked-open / blocked-roll log lines.
+     */
     static String describeUnsettled(List<WeeklyLeg> unsettled) {
         return unsettled.stream()
                 .map(l -> l.getInstrument() + " " + l.getStatus() + " order="

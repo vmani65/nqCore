@@ -80,19 +80,27 @@ public class KiteTickerOrderStream implements KiteOrderStream {
     private volatile boolean healthy = false;
     private volatile boolean shutdownRequested = false;
 
-    /** Per-orderId pending awaiter (single shared future for all concurrent callers). */
+    /**
+     * Per-orderId pending awaiter (single shared future for all concurrent callers).
+     */
     private final ConcurrentHashMap<String, CompletableFuture<Order>> awaiters = new ConcurrentHashMap<>();
-    /** Per-orderId most-recent unmatched event — handles the place→register race. */
+    /**
+     * Per-orderId most-recent unmatched event — handles the place→register race.
+     */
     private final ConcurrentHashMap<String, Order> cachedEvents = new ConcurrentHashMap<>();
 
-    /** Drives the disconnect → reconnect loop. Daemon, single-thread, sized for occasional retries. */
+    /**
+     * Drives the disconnect → reconnect loop. Daemon, single-thread, sized for occasional retries.
+     */
     private final ScheduledExecutorService reconnectScheduler =
             Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "ws-reconnect");
                 t.setDaemon(true);
                 return t;
             });
-    /** Reconnect attempts since last successful connect — drives the backoff curve, reset on connect. */
+    /**
+     * Reconnect attempts since last successful connect — drives the backoff curve, reset on connect.
+     */
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
 
     public KiteTickerOrderStream(
@@ -258,13 +266,17 @@ public class KiteTickerOrderStream implements KiteOrderStream {
         } catch (java.util.concurrent.RejectedExecutionException ignored) {}
     }
 
-    /** True if now (IST) is within the active-reconnect window [09:00, 16:00]. */
+    /**
+     * True if now (IST) is within the active-reconnect window [09:00, 16:00].
+     */
     private boolean withinReconnectWindow() {
         LocalTime now = LocalTime.now(ZoneId.of(ZONE_ID));
         return !now.isBefore(RECONNECT_WINDOW_START) && !now.isAfter(RECONNECT_WINDOW_END);
     }
 
-    /** Internal: KiteTicker OnOrderUpdate callback — runs on the SDK's WS thread. */
+    /**
+     * Internal: KiteTicker OnOrderUpdate callback — runs on the SDK's WS thread.
+     */
     private void onOrderUpdate(Order o) {
         if (o == null || o.orderId == null) return;
         if (!isMeaningful(o)) return;
@@ -276,7 +288,9 @@ public class KiteTickerOrderStream implements KiteOrderStream {
         }
     }
 
-    /** Filter: filledQuantity > 0 OR terminal status. Avoids spurious OPEN events. */
+    /**
+     * Filter: filledQuantity > 0 OR terminal status. Avoids spurious OPEN events.
+     */
     private static boolean isMeaningful(Order o) {
         if (isTerminal(o.status)) return true;
         try {

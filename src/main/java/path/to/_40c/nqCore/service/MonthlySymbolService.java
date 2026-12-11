@@ -48,7 +48,9 @@ import static path.to._40c.nqCore.entity.SymbolConfig.MONTHLY_ID;
 @Slf4j
 public class MonthlySymbolService extends SymbolService {
 
-    /** Below this many days to expiry, new monthly positions move to the next contract. */
+    /**
+     * Below this many days to expiry, new monthly positions move to the next contract.
+     */
     static final int MIN_DTE = 10;
 
     private final KiteGateway kiteGateway;
@@ -61,7 +63,9 @@ public class MonthlySymbolService extends SymbolService {
         this.kiteGateway = kiteGateway;
     }
 
-    /** A resolved monthly contract: its expiry and the tradingsymbol prefix (e.g. 26AUG). */
+    /**
+     * A resolved monthly contract: its expiry and the tradingsymbol prefix (e.g. 26AUG).
+     */
     public record MonthlyContract(LocalDate expiry, String prefix) {}
 
     /**
@@ -148,7 +152,9 @@ public class MonthlySymbolService extends SymbolService {
         return Optional.of(prefix);
     }
 
-    /** Exchange strike "24500.0" → tradingsymbol token "24500" (fractional strikes kept as-is). */
+    /**
+     * Exchange strike "24500.0" → tradingsymbol token "24500" (fractional strikes kept as-is).
+     */
     private static String strikeToken(String strike) {
         if (strike == null || strike.isBlank()) return null;
         try {

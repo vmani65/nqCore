@@ -48,7 +48,9 @@ public class KiteConnectGateway implements KiteGateway {
     private final String userId;
     private final KiteAuthDetailsRepository repository;
 
-    /** Session cache keyed by today's date; avoids a DB hit on every call. Invalidated on new auth. */
+    /**
+     * Session cache keyed by today's date; avoids a DB hit on every call. Invalidated on new auth.
+     */
     private volatile KiteConnect cachedKiteConnect = null;
     private volatile LocalDate cacheDate = null;
 
@@ -318,14 +320,18 @@ public class KiteConnectGateway implements KiteGateway {
         log.info("KiteConnect cache invalidated");
     }
 
-    /** Builds a base KiteConnect for login/session operations (no access token needed). */
+    /**
+     * Builds a base KiteConnect for login/session operations (no access token needed).
+     */
     private KiteConnect buildLoginKiteConnect() {
         KiteConnect kite = new KiteConnect(apiKey);
         kite.setUserId(userId);
         return kite;
     }
 
-    /** Builds/returns a cached KiteConnect for trading operations (needs access token from DB). */
+    /**
+     * Builds/returns a cached KiteConnect for trading operations (needs access token from DB).
+     */
     public KiteConnect getKiteConnectObject() {
         LocalDate today = LocalDate.now(ZoneId.of(ZONE_ID));
         if (cachedKiteConnect != null && today.equals(cacheDate)) {

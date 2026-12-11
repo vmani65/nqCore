@@ -74,9 +74,9 @@ class ComputeUtilBuildInstrumentScopeTest {
         trade = new Position();
     }
 
-    // ---------------------------------------------------------------
-    // Weekly build isolation
-    // ---------------------------------------------------------------
+    /**
+     * Weekly build isolation.
+     */
 
     @Test
     @DisplayName("weekly LONG build uses the weekly synthetic pair from the weekly slots only")
@@ -155,9 +155,9 @@ class ComputeUtilBuildInstrumentScopeTest {
         assertThat(computeUtil.monthlyContractPrefix()).isNull();
     }
 
-    // ---------------------------------------------------------------
-    // Monthly build
-    // ---------------------------------------------------------------
+    /**
+     * Monthly build.
+     */
 
     @Test
     @DisplayName("monthly LONG build is a single bought CE on the monthly contract at monthly lots")

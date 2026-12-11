@@ -77,7 +77,9 @@ public class PositionUtil {
     public static final java.util.concurrent.ExecutorService LEG_EXEC =
         java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
 
-    /** Split regex for the comma-separated values this class round-trips (aggregate order ids, patient config). */
+    /**
+     * Split regex for the comma-separated values this class round-trips (aggregate order ids, patient config).
+     */
     private static final String CSV_SPLIT = "\\s*,\\s*";
 
     private final KiteGateway kiteGateway;
@@ -171,12 +173,16 @@ public class PositionUtil {
         return patientEnabled && patientConfigValid && !pastPatientCutoff();
     }
 
-    /** True once IST wall-clock reaches the patient cutoff (default 15:10) — see plan §3.6. */
+    /**
+     * True once IST wall-clock reaches the patient cutoff (default 15:10) — see plan §3.6.
+     */
     private boolean pastPatientCutoff() {
         return patientCutoff == null || !LocalTime.now(ZoneId.of(ZONE_ID)).isBefore(patientCutoff);
     }
 
-    /** Capture fill prices for legs that don't already have them. Idempotent. */
+    /**
+     * Capture fill prices for legs that don't already have them. Idempotent.
+     */
     public void setTradeExecutedPrices(Position t) {
         if (t != null) {
             t.getLegs().forEach(w -> {
@@ -207,7 +213,9 @@ public class PositionUtil {
         }
     }
 
-    /** Σ(qty × price) / Σ(qty) across all fills. Handles multi-slice auto-orders correctly. */
+    /**
+     * Σ(qty × price) / Σ(qty) across all fills. Handles multi-slice auto-orders correctly.
+     */
     public static double weightedAvgFillPrice(List<com.zerodhatech.models.Trade> trades) {
         if (trades == null || trades.isEmpty()) return 0.0;
         double totalQty = 0.0;
@@ -227,7 +235,9 @@ public class PositionUtil {
         return totalQty > 0.0 ? Math.round((totalValue / totalQty) * 100.0) / 100.0 : 0.0;
     }
 
-    /** True if the price side relevant to this leg's status is already populated. */
+    /**
+     * True if the price side relevant to this leg's status is already populated.
+     */
     private boolean isPriceAlreadyCaptured(WeeklyLeg w) {
         boolean isBuy  = BUY.equals(w.getSide());
         boolean isLive = LIVE.equals(w.getStatus());
@@ -328,7 +338,9 @@ public class PositionUtil {
         return BUY.equals(txn) ? SELL : BUY;
     }
 
-    /** Slice count from stored comma-separated orderIds, or estimated from qty if not yet placed. */
+    /**
+     * Slice count from stored comma-separated orderIds, or estimated from qty if not yet placed.
+     */
     static int sliceCount(WeeklyLeg w, boolean openSide) {
         String orderId = openSide ? w.getOpenOrderId() : w.getCloseOrderId();
         if (orderId != null && !orderId.isBlank()) {
@@ -701,11 +713,18 @@ public class PositionUtil {
         }
     }
 
-    // ─── Tick walk schedule (used only when useLimitWalk=true) ─────────────────────
-    /** Walk deadlines from t0 (ms). At each deadline we check fill, then modify if unfilled. */
+    /**
+     * Tick walk schedule (used only when useLimitWalk=true).
+     */
+
+    /**
+     * Walk deadlines from t0 (ms). At each deadline we check fill, then modify if unfilled.
+     */
     private static final long[]   WALK_DELAYS_MS  = {500L, 1500L, 2500L};
-    /** Aggression at each step: fraction of half-spread from mid toward the marketable quote.
-     *  0.25 = quarter, 0.50 = at ask/bid, 1.00 = past quote (rounded down to tick anyway). */
+    /**
+     * Aggression at each step: fraction of half-spread from mid toward the marketable quote.
+     *  0.25 = quarter, 0.50 = at ask/bid, 1.00 = past quote (rounded down to tick anyway).
+     */
     private static final double[] WALK_AGGRESSION = {0.25, 0.50, 1.00};
 
     /**
@@ -900,8 +919,13 @@ public class PositionUtil {
                 combined > qty ? OVERFILL : (full ? ORDER_COMPLETE : (combined > 0 ? PARTIAL : FAILED)));
     }
 
-    // ─── PATIENT execution (PATIENT_EXECUTION_PLAN.md §3) ──────────────────────────
-    /** Longest single wait inside the patient loop, so a passing cutoff interrupts promptly. */
+    /**
+     * PATIENT execution (PATIENT_EXECUTION_PLAN.md §3).
+     */
+
+    /**
+     * Longest single wait inside the patient loop, so a passing cutoff interrupts promptly.
+     */
     private static final long PATIENT_WAIT_CHUNK_MS = 5000L;
 
     /**
@@ -1082,10 +1106,17 @@ public class PositionUtil {
         }
     }
 
-    // ─── Cancel-confirmation (closes the cancel-vs-fill over-fill race) ─────────────
-    /** Max polls of getOrderHistory waiting for a cancelled order to reach a terminal state. */
+    /**
+     * Cancel-confirmation (closes the cancel-vs-fill over-fill race).
+     */
+
+    /**
+     * Max polls of getOrderHistory waiting for a cancelled order to reach a terminal state.
+     */
     private static final int  CANCEL_CONFIRM_POLLS   = 6;
-    /** Gap between cancel-confirmation polls (ms). 6 × 150ms ≈ 0.9s worst case on the rare walk-exhausted path. */
+    /**
+     * Gap between cancel-confirmation polls (ms). 6 × 150ms ≈ 0.9s worst case on the rare walk-exhausted path.
+     */
     private static final long CANCEL_CONFIRM_GAP_MS  = 150L;
 
     /**
@@ -1176,7 +1207,10 @@ public class PositionUtil {
         return new ExecResult(ids, ar.filledQty(), qty, ar.avgFillPrice(), full, term);
     }
 
-    // ─── MARKET fill confirmation (closes the under-report-as-FAILED gap) ────────────
+    /**
+     * MARKET fill confirmation (closes the under-report-as-FAILED gap).
+     */
+
     /**
      * Confirmation budget for a MARKET order. Deliberately longer than verifyAttempt's
      * because a MARKET fill plus Kite's order-state / tradebook propagation can lag a
@@ -1237,7 +1271,10 @@ public class PositionUtil {
         return lastHist;
     }
 
-    // ─── PENDING_CLOSE reconciliation (closes the still-working-order-marked-FAILED gap) ───
+    /**
+     * PENDING_CLOSE reconciliation (closes the still-working-order-marked-FAILED gap).
+     */
+
     /**
      * True when a close attempt's order may still be working at the broker: an order was placed
      * but its last-read status is neither COMPLETE nor a definitive failure. This is the
@@ -1253,12 +1290,16 @@ public class PositionUtil {
                 && !FAILED.equals(t) && !PLACE_FAILED.equals(t) && !OVERFILL.equals(t) && !PARTIAL.equals(t);
     }
 
-    /** Public view of Kite terminal order states (COMPLETE / REJECTED / CANCELLED); null and UNKNOWN are non-terminal. */
+    /**
+     * Public view of Kite terminal order states (COMPLETE / REJECTED / CANCELLED); null and UNKNOWN are non-terminal.
+     */
     public static boolean isTerminalStatus(String status) {
         return isTerminal(status);
     }
 
-    /** Snapshot of a close order's true broker state: tradebook qty + vwap, and the least-settled history status. */
+    /**
+     * Snapshot of a close order's true broker state: tradebook qty + vwap, and the least-settled history status.
+     */
     public record CloseOrderState(int tradedQty, double vwap, String lastStatus) {}
 
     /**
@@ -1359,7 +1400,9 @@ public class PositionUtil {
         return sum;
     }
 
-    /** Top-of-book {mid, halfSpread, bid, ask} from a quote, or null if depth is missing/unusable. */
+    /**
+     * Top-of-book {mid, halfSpread, bid, ask} from a quote, or null if depth is missing/unusable.
+     */
     /**
      * Effective spread paid on a fill, in points per unit: how far the achieved average
      * fill sits from the quote midpoint at order time, signed so paying up is positive
@@ -1380,7 +1423,9 @@ public class PositionUtil {
         return ComputeUtil.rnd(BUY.equals(fillSide) ? avgFillPrice - mid : mid - avgFillPrice);
     }
 
-    /** Monthly liquidity guard: an excessive spread on a LONG_MONTHLY fill is loud — plan §3.3.2 says re-evaluate the book's economics at this size. */
+    /**
+     * Monthly liquidity guard: an excessive spread on a LONG_MONTHLY fill is loud — plan §3.3.2 says re-evaluate the book's economics at this size.
+     */
     public static void alertIfMonthlySpreadExcessive(String book, String instrument, String phase, Double spreadPaid) {
         if (path.to._40c.nqCore.util.Constants.LONG_MONTHLY.equals(book)
                 && spreadPaid != null && spreadPaid > path.to._40c.nqCore.util.Constants.MONTHLY_SPREAD_ALERT_PTS) {
@@ -1400,7 +1445,9 @@ public class PositionUtil {
         return new double[]{ (bid + ask) / 2.0, (ask - bid) / 2.0, bid, ask };
     }
 
-    /** Fresh top-of-book quote for the walk chase; null on any failure so the caller keeps its last-known reference. */
+    /**
+     * Fresh top-of-book quote for the walk chase; null on any failure so the caller keeps its last-known reference.
+     */
     private Quote refreshQuote(String ins) {
         String key = Constants.EXCHANGE_NFO + ":" + ins;
         try {
@@ -1414,7 +1461,9 @@ public class PositionUtil {
         }
     }
 
-    /** Single-shot status read (no retry loop) — used inside the LIMIT walk where the loop itself is the retry. */
+    /**
+     * Single-shot status read (no retry loop) — used inside the LIMIT walk where the loop itself is the retry.
+     */
     private AttemptResult peekOrderState(String orderId) {
         List<Order> history = kiteGateway.getOrderHistory(orderId);
         if (history == null || history.isEmpty()) return new AttemptResult(orderId, 0, 0.0, UNKNOWN);
@@ -1431,7 +1480,9 @@ public class PositionUtil {
         return Math.round(Math.round(price / tick) * tick * 100.0) / 100.0;
     }
 
-    /** Fallback for qty >= MAX_SIZE_PER_ORDER — Kite broker-side auto-slice using MARKET orders. */
+    /**
+     * Fallback for qty >= MAX_SIZE_PER_ORDER — Kite broker-side auto-slice using MARKET orders.
+     */
     private ExecResult autoSliceFallback(String ins, String txn, int qty, String contextLabel) {
         ExecTrace trace = EXEC_TRACE.get();
         List<BulkOrderResponse> bulk = placeAutoSliceOrder(ins, 0.0, txn, qty);
@@ -1499,10 +1550,14 @@ public class PositionUtil {
 
     private static final java.util.concurrent.atomic.AtomicInteger PATIENT_TAG_SEQ = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Settle time before reading the order book after a lost place response, letting a broker-accepted order surface. */
+    /**
+     * Settle time before reading the order book after a lost place response, letting a broker-accepted order surface.
+     */
     private static final long PLACE_RECOVERY_SETTLE_MS = 500L;
 
-    /** Unique alphanumeric Kite order tag (≤20 chars) so a lost place response can be re-found in the order book. */
+    /**
+     * Unique alphanumeric Kite order tag (≤20 chars) so a lost place response can be re-found in the order book.
+     */
     private static String patientTag() {
         return "nqp" + System.currentTimeMillis() + (PATIENT_TAG_SEQ.getAndIncrement() % 10);
     }
@@ -1581,7 +1636,9 @@ public class PositionUtil {
 
     private record AttemptResult(String orderId, int filledQty, double avgFillPrice, String status) {}
 
-    /** MDC key carrying the per-leg log tag ("&lt;context&gt;:&lt;instrument&gt; | "), rendered via %X{leg} in logback. */
+    /**
+     * MDC key carrying the per-leg log tag ("&lt;context&gt;:&lt;instrument&gt; | "), rendered via %X{leg} in logback.
+     */
     private static final String MDC_LEG_KEY = "leg";
 
     /**
@@ -1604,12 +1661,16 @@ public class PositionUtil {
         private final long t0 = System.currentTimeMillis();
         private final StringBuilder block = new StringBuilder();
 
-        /** Records the pre-placement quote snapshot (no time offset — it anchors the walk). */
+        /**
+         * Records the pre-placement quote snapshot (no time offset — it anchors the walk).
+         */
         void quote(String fmt, Object... args) {
             add("quote", fmt, args);
         }
 
-        /** Records one execution step, stamped with milliseconds elapsed since leg start. */
+        /**
+         * Records one execution step, stamped with milliseconds elapsed since leg start.
+         */
         void record(String fmt, Object... args) {
             add("+" + (System.currentTimeMillis() - t0) + "ms", fmt, args);
         }

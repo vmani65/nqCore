@@ -52,8 +52,15 @@ import path.to._40c.nqCore.util.PositionUtil.ExecResult;
  */
 class PositionUtilPatientTest {
 
-    private static final String OPEN = "OPEN";   // non-terminal Kite order status
-    private static final int    QTY  = 130;      // 2 lots × 65 — the LONG_MONTHLY starting size
+    /**
+     * Non-terminal Kite order status.
+     */
+    private static final String OPEN = "OPEN";
+
+    /**
+     * 2 lots × 65 — the LONG_MONTHLY starting size.
+     */
+    private static final int QTY = 130;
 
     private KiteGateway gw;
     private KiteOrderStream stream;
@@ -79,7 +86,9 @@ class PositionUtilPatientTest {
         });
     }
 
-    // ─── anchoring ──────────────────────────────────────────────────────────────────────────
+    /**
+     * Anchoring.
+     */
 
     @Test
     @DisplayName("sane spread: patient LIMIT rests at the midpoint")
@@ -139,7 +148,9 @@ class PositionUtilPatientTest {
         assertThat(cap.getValue().price).isCloseTo(490.0, offset(0.001));
     }
 
-    // ─── concession discipline ──────────────────────────────────────────────────────────────
+    /**
+     * Concession discipline.
+     */
 
     /**
      * anchor0=463, cap=max(2.0, 463×0.5%)=2.315; fracs {0, .5, 1} → step0 holds at anchor, step1 →
@@ -201,7 +212,9 @@ class PositionUtilPatientTest {
         assertThat(px.getAllValues()).allSatisfy(v -> assertThat(v).isLessThanOrEqualTo(465.32));
     }
 
-    // ─── fills and deadline semantics ───────────────────────────────────────────────────────
+    /**
+     * Fills and deadline semantics.
+     */
 
     @Test
     @DisplayName("fill mid-schedule returns COMPLETE with the true weighted average")
@@ -314,7 +327,9 @@ class PositionUtilPatientTest {
         assertThat(res.fullyFilled()).isTrue();
     }
 
-    // ─── routing gates ──────────────────────────────────────────────────────────────────────
+    /**
+     * Routing gates.
+     */
 
     @Test
     @DisplayName("patient disabled: PATIENT request degrades to the walk, whose wide-spread gate goes MARKET")
@@ -375,7 +390,9 @@ class PositionUtilPatientTest {
         assertThat(res.fullyFilled()).isTrue();
     }
 
-    // ─── helpers ────────────────────────────────────────────────────────────────────────────
+    /**
+     * Helpers.
+     */
 
     private ExecResult patientSell(Quote q) {
         return util.placeAggressiveOrder(q, "NIFTY26AUG23850CE",
